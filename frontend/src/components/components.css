@@ -1,0 +1,312 @@
+/* ---------- 상단 바 (#8c8c8c, 61px) ---------- */
+.app-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 61px;
+  padding: 0 var(--space-2);
+  background: var(--bar);
+  flex-shrink: 0;
+}
+
+.app-bar__title {
+  margin: 0;
+  font: var(--text-lg);
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-bar__left,
+.app-bar__right {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  gap: var(--space-1);
+}
+
+.app-bar__left {
+  left: var(--space-2);
+}
+
+.app-bar__right {
+  right: var(--space-2);
+}
+
+/* ---------- 도구 바 (#666, 61px) ---------- */
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  height: 61px;
+  padding: 0 var(--space-2);
+  background: var(--toolbar);
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.toolbar__divider {
+  width: 2px;
+  height: 27px;
+  margin: 0 var(--space-1);
+  background: #000;
+  flex-shrink: 0;
+}
+
+.tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 6px;
+  border-radius: var(--radius);
+  font: var(--text-md);
+  color: #000;
+  flex-shrink: 0;
+}
+
+.tool-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.tool-btn[aria-pressed='true'] {
+  background: var(--yellow);
+}
+
+.tool-btn--icon {
+  width: 36px;
+  padding: 0;
+}
+
+.tool-btn--icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* ---------- 버튼 ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius);
+  font: var(--text-md);
+  white-space: nowrap;
+}
+
+.btn--light {
+  background: var(--btn-light);
+  color: #000;
+}
+
+.btn--yellow {
+  background: var(--yellow);
+  color: #fff;
+}
+
+.btn--gray {
+  background: var(--gray);
+  color: #fff;
+}
+
+.btn--block {
+  width: 100%;
+  height: 44px;
+  font: 600 16px/1 'Pretendard Variable', Pretendard, sans-serif;
+}
+
+/* ---------- A4 용지 ---------- */
+.paper {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 595 / 842;
+  background-color: #fff;
+  border: 1px solid var(--paper-border);
+  overflow: hidden;
+  /* --unit: 1pt 가 화면에서 몇 px 인지 (Paper 컴포넌트가 계산) */
+  --cell: calc(20 * var(--unit, 1px));
+}
+
+.paper--grid {
+  background-image: linear-gradient(to right, var(--paper-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--paper-line) 1px, transparent 1px);
+  background-size: var(--cell) var(--cell);
+  background-position: calc(17.5 * var(--unit, 1px)) 0;
+}
+
+/* 줄 노트: 위쪽 80pt(타이틀 영역)는 비우고 y=80.5 부터 20pt 간격 */
+.paper--lined {
+  background-image: linear-gradient(#fff, #fff),
+    linear-gradient(to bottom, transparent calc(var(--cell) - 1px), var(--paper-line) 0);
+  background-size: 100% calc(80 * var(--unit, 1px)), 100% var(--cell);
+  background-position: 0 0, 0 1px;
+  background-repeat: no-repeat, repeat;
+}
+
+/* ---------- 전체 화면 오버레이 ---------- */
+.overlay {
+  position: fixed;
+  inset: 0;
+  top: 61px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  text-align: center;
+  z-index: 10;
+}
+
+.overlay--dark {
+  background: rgba(0, 0, 0, 0.82);
+}
+
+.overlay--modal {
+  top: 0;
+}
+
+.overlay__title {
+  margin: 0;
+  font: var(--text-xl);
+}
+
+.overlay__sub {
+  margin: 0;
+  font: var(--text-md);
+}
+
+.overlay__link {
+  font: var(--text-sm);
+  color: #fff;
+  text-decoration: underline;
+}
+
+.spinner {
+  width: 72px;
+  height: 72px;
+  border: 6px solid rgba(255, 255, 255, 0.25);
+  border-top-color: var(--yellow);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.overlay__icon {
+  width: 72px;
+  height: 72px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 3s;
+  }
+}
+
+.btn--icon {
+  width: 44px;
+  height: 40px;
+  padding: 0;
+}
+
+.btn svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.overlay--success {
+  color: var(--yellow);
+}
+
+.overlay__detail {
+  margin: 0;
+  font: var(--text-sm);
+  opacity: 0.8;
+}
+
+.overlay .overlay__link {
+  font: var(--text-md);
+}
+
+.spinner--small {
+  width: 18px;
+  height: 18px;
+  border-width: 3px;
+}
+
+.spinner--dark {
+  border-color: rgba(0, 0, 0, 0.12);
+  border-top-color: var(--yellow);
+}
+
+/* ---------- 폰트 생성 진행 띠 ---------- */
+.job-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  background: var(--beige);
+  color: #000;
+  font: var(--text-sm);
+  text-decoration: none;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.job-banner__bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--yellow);
+  transition: width 0.4s;
+}
+
+/* ---------- 토스트 (완료 알림) ---------- */
+.toast {
+  position: fixed;
+  top: var(--space-2);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: calc(100% - 32px);
+  padding: 12px var(--space-2);
+  border-radius: var(--radius);
+  background: var(--gray);
+  color: var(--yellow);
+  font: var(--text-md);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+  z-index: 50;
+}
+
+.toast--error {
+  color: #fff;
+}
+
+.toast a {
+  color: #fff;
+  font: var(--text-sm);
+}
+
+.toast button {
+  color: #fff;
+  font: var(--text-sm);
+  padding: 4px;
+}

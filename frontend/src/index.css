@@ -1,0 +1,68 @@
+/* 디자인 토큰 — Figma "asset" 섹션 기준 */
+:root {
+  --yellow: #ffbd43;
+  --beige: #fffcf7;
+  --gray: #555555;
+
+  /* 와이어프레임 회색 단계 */
+  --bg: #dfdfdf;
+  --bar: #8c8c8c;
+  --toolbar: #666666;
+  --btn-light: #e1e1e1;
+  --placeholder: #d9d9d9;
+  --paper-border: #eeeeee;
+  --paper-line: #f4f4f4;
+
+  /* 간격: 8의 배수 */
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-4: 32px;
+  --radius: 8px;
+
+  /* 타이포 — Pretendard */
+  --text-xl: 600 30px/1.2 'Pretendard Variable', Pretendard, sans-serif;
+  --text-lg: 600 24px/1.2 'Pretendard Variable', Pretendard, sans-serif;
+  --text-md: 500 20px/1.2 'Pretendard Variable', Pretendard, sans-serif;
+  --text-sm: 400 16px/1.4 'Pretendard Variable', Pretendard, sans-serif;
+
+  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont,
+    system-ui, sans-serif;
+  color: #000;
+  background: #fff;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+  padding: 0;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+input,
+textarea {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--yellow);
+  outline-offset: 2px;
+}

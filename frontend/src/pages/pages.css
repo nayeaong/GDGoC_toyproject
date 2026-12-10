@@ -1,0 +1,455 @@
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* 공통 화면 틀: 상단 바 + 도구 바 + 스크롤 본문 */
+.screen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--bg);
+}
+
+.center-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 100%;
+  padding: var(--space-2);
+  background: #fff;
+}
+
+.center-screen--gray {
+  background: var(--bg);
+}
+
+/* ---------- 로그인 ---------- */
+.login {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  width: min(242px, 100%);
+}
+
+.login__buttons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+}
+
+.login__signup {
+  font: 400 12px/1.2 'Pretendard Variable', Pretendard, sans-serif;
+  text-decoration: underline;
+}
+
+/* ---------- 라이브러리 ---------- */
+.library {
+  min-height: 100%;
+  padding: 31px var(--space-4) var(--space-4);
+  background: var(--bg);
+}
+
+.library__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.library__title {
+  margin: 0;
+  font: var(--text-xl);
+}
+
+.library__actions {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius);
+  background: var(--bar);
+  color: #fff;
+}
+
+.icon-btn svg {
+  width: 22px;
+  height: 22px;
+}
+
+.library__error {
+  margin: var(--space-2) 0 0;
+  color: #b00020;
+}
+
+/* Figma: 카드 217.6 x 308, 열 간격 ~60, 행 간격 ~59 */
+.library__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(217.6px, 100%), 217.6px));
+  justify-content: space-evenly;
+  column-gap: 60px;
+  row-gap: 32px;
+  margin-top: 32px;
+  position: relative;
+}
+
+.doc-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.doc-card__new,
+.doc-card__open {
+  display: block;
+  width: 100%;
+  aspect-ratio: 217.6 / 308;
+  background: #fff;
+  border: 0.37px solid var(--paper-border);
+}
+
+.doc-card__new {
+  font: var(--text-sm);
+}
+
+.doc-card__open .paper {
+  height: 100%;
+  border: none;
+}
+
+.doc-card__open:hover,
+.doc-card__new:hover:not(:disabled) {
+  box-shadow: 0 0 0 3px var(--yellow);
+}
+
+.doc-card__delete {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--gray);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.doc-card__delete svg {
+  width: 18px;
+  height: 18px;
+}
+
+.doc-card:hover .doc-card__delete,
+.doc-card__delete:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .doc-card__delete {
+    opacity: 1;
+  }
+}
+
+.doc-card__title {
+  margin: 0;
+  font: var(--text-sm);
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 빈 라이브러리: 첫 줄 가운데에 안내 문구 */
+.library__empty {
+  grid-column: 2 / -1;
+  align-self: end;
+  margin: 0 0 var(--space-4);
+  font: var(--text-md);
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .library {
+    padding: var(--space-2);
+  }
+  .library__empty {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- 손글씨 등록 ---------- */
+.register__body {
+  flex: 1;
+  overflow: auto;
+  padding: 32px var(--space-2);
+}
+
+/* Figma: 양식 790px 폭, 3장을 세로로 */
+.register__sheet {
+  position: relative;
+  width: min(790px, 100%);
+  margin: 0 auto var(--space-4);
+  background: #fff;
+  user-select: none;
+}
+
+.register__sheet > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+
+.register__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.register__photo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+
+.register__photo img {
+  max-width: 100%;
+  max-height: 70vh;
+}
+
+/* 미리보기: 장당 348.8 x 493 */
+.register__pages {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 42px;
+  padding-top: 90px;
+}
+
+.register__page {
+  width: min(348.8px, 100%);
+  height: auto;
+  background: #fff;
+}
+
+/* ---------- 에디터 ---------- */
+.editor__title {
+  width: min(480px, 50vw);
+  border: none;
+  background: transparent;
+  font: var(--text-lg);
+  text-align: center;
+  border-radius: var(--radius);
+}
+
+.editor__title:hover,
+.editor__title:focus {
+  background: rgba(255, 255, 255, 0.25);
+  outline: none;
+}
+
+.editor__save {
+  align-self: center;
+  font: 400 14px/1 'Pretendard Variable', Pretendard, sans-serif;
+  color: #333;
+}
+
+.toolbar__group {
+  display: contents;
+}
+
+.editor__body {
+  position: relative;
+  flex: 1;
+  overflow: auto;
+  padding: 29px var(--space-2) var(--space-4);
+}
+
+/* Figma: 용지 790px 폭 (595pt x 1.328) */
+.editor__paper {
+  width: min(790px, 100%);
+  margin: 0 auto;
+}
+
+/* 위치·크기는 Editor 에서 pt 단위로 계산 */
+.editor__title-band {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  color: #111;
+}
+
+.editor__text {
+  position: absolute;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: #111;
+}
+
+.editor__panel {
+  position: fixed;
+  top: 122px;
+  right: 0;
+  bottom: 0;
+  width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background: #fff;
+  border-left: 1px solid var(--paper-border);
+  box-shadow: -4px 0 16px rgba(0, 0, 0, 0.08);
+  overflow-y: auto;
+  z-index: 5;
+}
+
+.editor__panel h2 {
+  margin: 0;
+  font: var(--text-md);
+}
+
+.editor__panel label,
+.editor__bg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font: var(--text-sm);
+}
+
+.editor__panel label > span {
+  display: flex;
+  justify-content: space-between;
+}
+
+.editor__panel select {
+  padding: var(--space-1);
+  border-radius: var(--radius);
+  border: 1px solid #ccc;
+  font: var(--text-sm);
+}
+
+.editor__panel input[type='range'] {
+  accent-color: var(--yellow);
+}
+
+.editor__bg > div {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.editor__bg .btn {
+  flex: 1;
+  font: var(--text-sm);
+}
+
+.editor__bg .btn[aria-pressed='true'] {
+  background: var(--yellow);
+  color: #fff;
+}
+
+.editor__hint {
+  margin: 0;
+  font: 400 13px/1.4 'Pretendard Variable', Pretendard, sans-serif;
+  color: #777;
+}
+
+/* ---------- 대화상자 ---------- */
+.dialog {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: min(360px, 100%);
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  background: #fff;
+  color: #000;
+  text-align: left;
+}
+
+.dialog__title {
+  margin: 0;
+  font: var(--text-lg);
+}
+
+.dialog__desc {
+  margin: 0;
+  align-self: stretch;
+  font: var(--text-sm);
+  color: #666;
+}
+
+.dialog__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-self: stretch;
+  font: var(--text-sm);
+}
+
+.dialog__field input {
+  padding: var(--space-1) 12px;
+  border: 1px solid #ccc;
+  border-radius: var(--radius);
+}
+
+.dialog__error {
+  margin: 0;
+  align-self: stretch;
+  color: #b00020;
+  font: var(--text-sm);
+}
+
+.dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  align-self: stretch;
+}
+
+.library__hint {
+  margin: var(--space-2) 0 0;
+  font: var(--text-sm);
+  color: #555;
+  text-align: center;
+}
+
+.login__message {
+  margin: 0;
+  font: 400 13px/1.4 'Pretendard Variable', Pretendard, sans-serif;
+  color: #b00020;
+  text-align: center;
+}
+
+.library .job-banner {
+  margin-top: var(--space-2);
+  border-radius: var(--radius);
+}
