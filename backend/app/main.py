@@ -3,7 +3,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.errors import ApiError, api_error_handler, validation_error_handler
-from app.routers import documents, samples
+from app.routers import documents, font_jobs, fonts, samples, users
 
 app = FastAPI(title="손글씨 변환 서비스 API")
 
@@ -18,7 +18,10 @@ app.add_middleware(
 app.add_exception_handler(ApiError, api_error_handler)  # 에러는 명세서 형식으로
 app.add_exception_handler(RequestValidationError, validation_error_handler)  # 틀린 값 -> 400
 
+app.include_router(users.router, prefix="/api/v1")  # -> /api/v1/users/me
 app.include_router(samples.router, prefix="/api/v1")  # -> /api/v1/samples
+app.include_router(font_jobs.router, prefix="/api/v1")  # -> /api/v1/font-jobs
+app.include_router(fonts.router, prefix="/api/v1")  # -> /api/v1/fonts
 app.include_router(documents.router, prefix="/api/v1")  # -> /api/v1/documents
 
 
