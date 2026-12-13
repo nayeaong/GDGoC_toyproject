@@ -16,7 +16,7 @@ class Settings(BaseModel):
     fontId: int | None = None  # 아직 폰트 없을 수도 있어서 비워도 됨
     version: Literal["v1", "v2", "v3"] = "v1"
     background: Literal["blank", "lined", "grid"] = "blank"
-    fontSize: int = Field(16, ge=8, le=72)  # ge = 이상, le = 이하
+    fontSize: int = Field(14, ge=8, le=72)  # ge = 이상, le = 이하
     lineHeight: float = Field(1.8, gt=0, le=5)
     letterSpacing: float = Field(0, ge=-5, le=20)
     jitter: bool = True  # 글자마다 살짝 흔들기 (손글씨 느낌)

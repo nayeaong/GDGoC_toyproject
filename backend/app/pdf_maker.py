@@ -29,7 +29,7 @@ def jitter(i: int) -> str:
 
 def line_height(settings: dict) -> float:
     # 줄노트 · 모눈이면 줄 간격을 20 단위로 -> 글이 줄 위에 앉게
-    want = settings.get("fontSize", 16) * settings.get("lineHeight", 1.8)
+    want = settings.get("fontSize", 14) * settings.get("lineHeight", 1.8)
     if settings.get("background", "blank") in ("lined", "grid"):
         return RULE * max(1, round(want / RULE))
     return want
@@ -81,7 +81,7 @@ def header_html(header: dict | None, background: str) -> str:
 def make_pdf(content: str, settings: dict, font: bytes, header: dict | None = None) -> bytes:
     background = settings.get("background", "blank")
     bg = (ASSETS / f"{background}.svg").read_bytes()
-    size = settings.get("fontSize", 16)
+    size = settings.get("fontSize", 14)
     lh = line_height(settings)
     page = f"""<!doctype html><html><head><meta charset="utf-8">
 <link rel="stylesheet" href="{KATEX}/katex.min.css">
