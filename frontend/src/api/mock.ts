@@ -45,7 +45,7 @@ function findDoc(id: number) {
 export const mockApi: Api = {
   async getMe() {
     await delay()
-    return { id: 'mock-user', email: 'student@example.com', name: '테스트' }
+    return { userId: 'mock-user', email: 'student@example.com', name: '테스트', profileImage: null }
   },
 
   async uploadSample(file) {
@@ -76,15 +76,29 @@ export const mockApi: Api = {
       jobId,
       progress,
       status: done ? 'DONE' : progress < 15 ? 'PREPROCESSING' : progress < 85 ? 'GENERATING' : 'BUILDING_FONT',
-      versions: { v1: done ? 'READY' : 'PENDING', v2: 'PENDING', v3: 'PENDING' },
+      badCells: null,
+      errorMessage: null,
+      waiting: false,
     }
     return job
   },
 
-  async listFonts() {
+  async rewriteCells() {
+    await delay()
+    const jobId = db.nextId++
+    db.jobs[jobId] = Date.now()
+    save()
+    return { jobId, status: 'QUEUED' }
+  },
+
+  async getFont() {
     await delay()
     // 목업에는 실제 ttf 가 없으므로 URL 은 null → 화면은 기본 글꼴로 표시
-    return db.fontReady ? [{ fontId: 1, versions: { v1: null, v2: null, v3: null } }] : []
+    if (!db.fontReady) return null
+    return {
+      jobId: 1,
+      versions: (['v1', 'v2', 'v3'] as const).map((version) => ({ version, status: 'PENDING' as const, url: null })),
+    }
   },
 
   async listDocuments() {

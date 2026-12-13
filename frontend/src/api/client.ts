@@ -1,6 +1,6 @@
 import { getAccessToken, signOut } from '../auth'
 import { API_BASE } from '../config'
-import { ApiError, type Api } from './types'
+import { ApiError, type Api, type Font } from './types'
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers)
@@ -48,7 +48,22 @@ export const httpApi: Api = {
 
   createFontJob: (sampleId) => request('/font-jobs', { method: 'POST', body: json({ sampleId }) }),
   getFontJob: (jobId) => request(`/font-jobs/${jobId}`),
-  listFonts: () => request('/fonts'),
+
+  rewriteCells(jobId, cells) {
+    // 파일 이름 = 칸 이름 (U+AC00.png)
+    const form = new FormData()
+    for (const c of cells) form.append('files', c.image, `${c.codepoint}.png`)
+    return request(`/font-jobs/${jobId}/rewrite`, { method: 'POST', body: form })
+  },
+
+  async getFont(jobId) {
+    try {
+      return await request<Font>(jobId ? `/fonts?jobId=${jobId}` : '/fonts')
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null // 아직 만든 폰트 없음
+      throw e
+    }
+  },
 
   listDocuments: () => request('/documents'),
   getDocument: (id) => request(`/documents/${id}`),

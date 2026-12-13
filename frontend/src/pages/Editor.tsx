@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { api, formatKST, type Background, type DocumentDetail, type DocumentSettings, type Font, type FontVersion } from '../api'
+import { api, fontUrl, formatKST, type Background, type DocumentDetail, type DocumentSettings, type Font, type FontVersion } from '../api'
 import { AppBar, Toolbar, ToolDivider } from '../components/AppBar'
 import { BackIcon, BackgroundIcon, HandIcon, SlidersIcon } from '../components/icons'
 import { Paper } from '../components/Paper'
@@ -39,6 +39,22 @@ const BACKGROUNDS: { value: Background; label: string }[] = [
 
 const SAVE_DELAY_MS = 800
 
+/*
+ * 미리보기 = PDF 가 똑같이 나오도록 백엔드 pdf_maker.py 와 같은 규칙 (단위 pt, 용지 폭 595)
+ * - 줄노트·모눈 한 줄 높이 = 20 × max(1, 반올림(글자 크기 × 줄 간격 ÷ 20)), 빈 종이는 글자 크기 × 줄 간격
+ * - 글 시작 위치: 줄노트 80.5 / 모눈 20.5 / 빈 종이 20, 첫 줄 글자 아랫선 = 시작 + 한 줄 - 글자 크기 × 0.12
+ * - 양옆 여백 17.5, 아래 여백 21.5, 자간 pt
+ */
+const SIDE = 17.5
+const BOTTOM = 21.5
+const RULE = 20
+const FIRST_LINE: Record<Background, number> = { lined: 80.5, grid: 20.5, blank: 20 }
+
+function lineHeightPt(s: DocumentSettings) {
+  const want = s.fontSize * s.lineHeight
+  return s.background === 'blank' ? want : RULE * Math.max(1, Math.round(want / RULE))
+}
+
 export default function Editor() {
   const { id } = useParams()
   const documentId = Number(id)
@@ -55,15 +71,19 @@ export default function Editor() {
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved')
   const [loadError, setLoadError] = useState<string | null>(null)
   const [savedAt, setSavedAt] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
 
   // ---------- 불러오기 ----------
   useEffect(() => {
     let alive = true
-    Promise.all([api.getDocument(documentId), api.listFonts()])
-      .then(([d, fonts]) => {
+    api
+      .getDocument(documentId)
+      .then(async (d) => {
+        // settings.fontId = 폰트 작업 번호. 없으면 가장 최근 폰트
+        const f = await api.getFont(d.settings.fontId).catch(() => null)
         if (!alive) return
         setDoc(d)
-        setFont(fonts.find((f) => f.fontId === d.settings.fontId) ?? fonts[0] ?? null)
+        setFont(f)
       })
       .catch((e) => alive && setLoadError(e instanceof Error ? e.message : '문서를 불러오지 못했어요'))
     return () => {
@@ -74,12 +94,12 @@ export default function Editor() {
   // ---------- 내 손글씨 폰트 로드 (URL 1시간 유효) ----------
   const version = doc?.settings.version
   useEffect(() => {
-    const url = version && font?.versions[version]
+    const url = version ? fontUrl(font, version) : null
     if (!url) {
       setFontFamily(null)
       return
     }
-    const family = `handwriting-${font!.fontId}-${version}`
+    const family = `handwriting-${font!.jobId}-${version}`
     const face = new FontFace(family, `url(${url})`)
     face
       .load()
@@ -133,6 +153,28 @@ export default function Editor() {
 
   const onUnit = useCallback((u: number) => setUnit(u), [])
 
+  // ---------- 글자 아랫선 위치 재기 (백엔드 align 과 같은 방식) ----------
+  const family = handwriting && fontFamily
+    ? `'${fontFamily}', 'Pretendard Variable', Pretendard, sans-serif`
+    : "'Pretendard Variable', Pretendard, sans-serif"
+  const probeRef = useRef<HTMLDivElement>(null)
+  const [base, setBase] = useState<number | null>(null) // 줄 맨 위 ~ 글자 아랫선 (px)
+  const measureKey = doc ? `${family}|${doc.settings.fontSize}|${lineHeightPt(doc.settings)}|${unit}` : ''
+  useLayoutEffect(() => {
+    const el = probeRef.current
+    if (!el) return
+    const measure = () => {
+      const mark = el.firstElementChild as HTMLElement
+      setBase(mark.getBoundingClientRect().top - el.getBoundingClientRect().top)
+    }
+    measure()
+    let alive = true
+    document.fonts.ready.then(() => alive && measure()) // 손글씨 폰트 로드 후 다시
+    return () => {
+      alive = false
+    }
+  }, [measureKey])
+
   if (loadError) {
     return (
       <main className="center-screen center-screen--gray">
@@ -152,26 +194,23 @@ export default function Editor() {
   }
 
   const s = doc.settings
-  /*
-   * Figma "page background": 용지 595x840pt, 쓰는 영역(레드 라인) 560x800 @ (18, 21)
-   * 모눈 한 칸 20x20 / 줄 노트는 위쪽 타이틀 560x60 + 한 줄 20
-   */
   const u = (pt: number) => pt * unit
-  const lined = s.background === 'lined'
-  const rows = Math.max(1, Math.round((s.fontSize * s.lineHeight) / 20)) // 몇 칸을 한 줄로 쓸지
-  const family = handwriting && fontFamily
-    ? `'${fontFamily}', 'Pretendard Variable', Pretendard, sans-serif`
-    : "'Pretendard Variable', Pretendard, sans-serif"
-  const textStyle = {
-    left: u(18),
-    width: u(560),
-    top: lined ? u(80) : u(20),
-    height: lined ? u(740) : u(800),
-    padding: `0 ${u(4)}px`,
+  const L = lineHeightPt(s)
+  // 첫 줄 글자 아랫선이 이 높이에 오도록 글 상자를 올린다
+  const baseline = u(FIRST_LINE[s.background] + L - s.fontSize * 0.12)
+  const top = baseline - (base ?? u(L) * 0.75)
+  const fontStyle = {
     fontFamily: family,
     fontSize: u(s.fontSize),
-    lineHeight: s.background === 'blank' ? s.lineHeight : `${u(20 * rows)}px`,
-    letterSpacing: `${s.letterSpacing}px`,
+    lineHeight: `${u(L)}px`,
+    letterSpacing: `${u(s.letterSpacing)}px`,
+  }
+  const textStyle = {
+    ...fontStyle,
+    left: u(SIDE),
+    width: u(595 - SIDE * 2),
+    top,
+    height: u(842 - BOTTOM) - top,
   }
 
   return (
@@ -196,21 +235,20 @@ export default function Editor() {
             <span className="editor__save" aria-live="polite" title={`마지막 저장: ${formatKST(savedAt ?? doc.updatedAt)}`}>
               {saveState === 'saving' ? '저장 중…' : saveState === 'error' ? '저장 실패' : '저장됨'}
             </span>
-            <button className="btn btn--light" onClick={() => setExportOpen(true)}>내보내기</button>
+            {/* OCR(사진 → 글자) API 는 아직 없음 */}
+            <button className="btn btn--outline" onClick={() => setNotice('사진에서 불러오기(OCR)는 준비 중이에요.')}>
+              사진에서 불러오기
+            </button>
+            <button className="btn btn--yellow" onClick={() => setExportOpen(true)}>내보내기</button>
           </>
         }
       />
 
       <Toolbar label="수식 도구">
-        {SYMBOL_GROUPS.map((group, gi) => (
-          <span key={gi} className="toolbar__group">
-            {gi > 0 && <ToolDivider />}
-            {group.map((b) => (
-              <button key={b.label} className="tool-btn" onClick={() => insert(b.insert)} title={b.title}>
-                {b.label}
-              </button>
-            ))}
-          </span>
+        {SYMBOL_GROUPS.flat().map((b) => (
+          <button key={b.label} className="tool-btn" onClick={() => insert(b.insert)} title={b.title}>
+            {b.label}
+          </button>
         ))}
         <ToolDivider />
         <button
@@ -245,35 +283,20 @@ export default function Editor() {
       </Toolbar>
 
       <FontJobBanner />
+      {notice && (
+        <p className="editor__notice" role="status">
+          {notice} <button onClick={() => setNotice(null)}>닫기</button>
+        </p>
+      )}
 
-      <main className="editor__body">
-        <div className="editor__paper">
-          <Paper background={s.background} onUnitChange={onUnit}>
-            {lined && (
-              <div
-                className="editor__title-band"
-                style={{ left: u(18), top: u(21), width: u(560), height: u(60), padding: `0 ${u(4)}px`, fontFamily: family, fontSize: u(20) }}
-              >
-                {doc.title}
-              </div>
-            )}
-            <textarea
-              ref={textRef}
-              className="editor__text"
-              style={textStyle}
-              value={doc.content}
-              onChange={(e) => patch({ content: e.target.value })}
-              placeholder="여기에 과제를 작성하세요. 수식은 위 버튼이나 $...$ 로 입력해요."
-              spellCheck={false}
-              aria-label="본문"
-            />
-          </Paper>
-        </div>
-
+      <div className="editor__workspace">
+        {/* Figma editer_2: 왼쪽 조절 패널 (글씨 크기 · 자간 넓이 · 행간 넓이) */}
         {panelOpen && (
           <aside className="editor__panel" aria-label="글자 설정">
-            <h2>글자 설정</h2>
-            <label>
+            <Range label="글씨 크기" value={s.fontSize} min={10} max={28} step={1} unit="pt" onChange={(v) => patchSettings({ fontSize: v })} />
+            <Range label="자간 넓이" value={s.letterSpacing} min={-2} max={6} step={0.5} unit="px" onChange={(v) => patchSettings({ letterSpacing: v })} />
+            <Range label="행간 넓이" value={s.lineHeight} min={1} max={3} step={0.1} onChange={(v) => patchSettings({ lineHeight: v })} />
+            <label className="editor__field">
               <span>글씨체 버전</span>
               <select
                 value={s.version}
@@ -282,14 +305,11 @@ export default function Editor() {
                 {(['v1', 'v2', 'v3'] as const).map((v) => (
                   <option key={v} value={v}>
                     {v}
-                    {font && !font.versions[v] ? ' (생성 중)' : ''}
+                    {versionNote(font?.versions.find((x) => x.version === v)?.status)}
                   </option>
                 ))}
               </select>
             </label>
-            <Range label="글자 크기" value={s.fontSize} min={10} max={28} step={1} unit="pt" onChange={(v) => patchSettings({ fontSize: v })} />
-            <Range label="줄 간격" value={s.lineHeight} min={1} max={3} step={0.1} onChange={(v) => patchSettings({ lineHeight: v })} />
-            <Range label="자간" value={s.letterSpacing} min={-2} max={6} step={0.5} unit="px" onChange={(v) => patchSettings({ letterSpacing: v })} />
             <div className="editor__bg">
               <span>배경</span>
               <div>
@@ -303,13 +323,41 @@ export default function Editor() {
             {!fontFamily && <p className="editor__hint">손글씨 폰트를 불러오지 못해 기본 글꼴로 보여요.</p>}
           </aside>
         )}
-      </main>
+
+        <main className="editor__body">
+          <div className="editor__paper">
+            <Paper background={s.background} onUnitChange={onUnit}>
+              {/* PDF 는 제목을 안 찍으므로 미리보기에도 안 보임. 글자 아랫선 재는 용도 */}
+              <div ref={probeRef} className="editor__probe" style={fontStyle} aria-hidden="true">
+                <span />
+              </div>
+              <textarea
+                ref={textRef}
+                className="editor__text"
+                style={textStyle}
+                value={doc.content}
+                onChange={(e) => patch({ content: e.target.value })}
+                placeholder="여기에 과제를 작성하세요. 수식은 위 버튼이나 $...$ 로 입력해요."
+                spellCheck={false}
+                aria-label="본문"
+              />
+            </Paper>
+          </div>
+        </main>
+      </div>
 
       {exportOpen && <ExportDialog doc={doc} onClose={() => setExportOpen(false)} />}
     </div>
   )
 }
 
+function versionNote(status?: string) {
+  if (status === 'READY') return ''
+  if (status === 'FAILED') return ' (실패)'
+  return ' (생성 중)'
+}
+
+/** Figma: 노란 채움 + 회색 선 + 노란 점 슬라이더 */
 function Range(props: {
   label: string
   value: number
@@ -319,13 +367,15 @@ function Range(props: {
   unit?: string
   onChange: (v: number) => void
 }) {
+  const fill = ((props.value - props.min) / (props.max - props.min)) * 100
   return (
-    <label>
-      <span>
+    <label className="range">
+      <span className="range__label">
         {props.label} <output>{props.value}{props.unit}</output>
       </span>
       <input
         type="range"
+        style={{ '--fill': `${fill}%` } as CSSProperties}
         min={props.min}
         max={props.max}
         step={props.step}
@@ -347,7 +397,8 @@ function ExportDialog({ doc, onClose }: { doc: DocumentDetail; onClose: () => vo
     setState('loading')
     try {
       const header = studentId || name ? { studentId: studentId || undefined, name: name || undefined } : undefined
-      const blob = await api.createPdf({ content: doc.content, settings: doc.settings, header })
+      // 저장 안 된 변경도 들어가도록 지금 화면의 글·설정 그대로 보냄
+      const blob = await api.createPdf({ title: doc.title, content: doc.content, settings: doc.settings, header })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url

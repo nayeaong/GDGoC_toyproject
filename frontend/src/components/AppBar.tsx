@@ -7,7 +7,7 @@ interface Props {
   right?: ReactNode
 }
 
-/** 화면 상단 회색 바: 가운데 제목 + 오른쪽 버튼 */
+/** 화면 상단 흰 바: 가운데 제목 + 양옆 버튼 */
 export function AppBar({ title, left, right }: Props) {
   return (
     <header className="app-bar">
@@ -18,9 +18,10 @@ export function AppBar({ title, left, right }: Props) {
   )
 }
 
-export function Toolbar({ children, label }: { children: ReactNode; label: string }) {
+/** 상단 바 아래 흰 도구 바. short = 61px (손글씨 등록), 기본 90px (에디터) */
+export function Toolbar({ children, label, short }: { children: ReactNode; label: string; short?: boolean }) {
   return (
-    <div className="toolbar" role="toolbar" aria-label={label}>
+    <div className={`toolbar ${short ? 'toolbar--short' : ''}`} role="toolbar" aria-label={label}>
       {children}
     </div>
   )

@@ -1,36 +1,58 @@
-// docs/API.md 기준 타입
+// 백엔드 코드(origin/feature/backend, 2026-12-13) 기준 타입
 
 export type Background = 'blank' | 'lined' | 'grid'
 export type FontVersion = 'v1' | 'v2' | 'v3'
 export type SampleSource = 'upload' | 'camera' | 'pen'
 
+/** CROPPING(사진 펴고 칸 자르기) → QUEUED → AI 작업 → DONE / NEEDS_REWRITE / FAILED */
 export type FontJobStatus =
+  | 'CROPPING'
   | 'QUEUED'
   | 'PREPROCESSING'
   | 'GENERATING'
   | 'BUILDING_FONT'
+  | 'NEEDS_REWRITE'
   | 'DONE'
   | 'FAILED'
 
 export type VersionState = 'PENDING' | 'READY' | 'FAILED'
 
 export interface User {
-  id: string
+  userId: string
   email: string
-  name: string
+  name: string | null
+  profileImage: string | null
+}
+
+/** AI 가 다시 써 달라고 한 칸. codepoint = 'U+AC00' */
+export interface BadCell {
+  codepoint: string
+  char?: string
+  reason?: string
 }
 
 export interface FontJob {
   jobId: number
   status: FontJobStatus
   progress: number
-  versions: Record<FontVersion, VersionState>
+  /** NEEDS_REWRITE 일 때 다시 쓸 칸 */
+  badCells: BadCell[] | null
+  errorMessage: string | null
+  /** QUEUED 로 5분 넘게 대기 → "생성 대기 중" 안내 */
+  waiting: boolean
 }
 
+export interface FontVersionInfo {
+  version: FontVersion
+  status: VersionState
+  /** 폰트 파일 URL(1시간 유효). READY 일 때만 있음 */
+  url: string | null
+}
+
+/** 폰트 한 벌 = 폰트 작업 하나. 문서 settings.fontId 에는 이 jobId 를 넣는다 */
 export interface Font {
-  fontId: number
-  /** 폰트 파일 URL(1시간 유효). null 이면 아직 생성 중 */
-  versions: Record<FontVersion, string | null>
+  jobId: number
+  versions: FontVersionInfo[]
 }
 
 export interface DocumentSettings {
@@ -61,9 +83,12 @@ export interface DocumentDetail extends DocumentBody {
   updatedAt: string
 }
 
+/** documentId(저장된 문서) 또는 title·content·settings(지금 화면 그대로) */
 export interface PdfBody {
-  content: string
-  settings: DocumentSettings
+  documentId?: number
+  title?: string
+  content?: string
+  settings?: DocumentSettings
   header?: { studentId?: string; name?: string }
 }
 
@@ -94,7 +119,10 @@ export interface Api {
   uploadSample(file: Blob, source: SampleSource): Promise<{ sampleId: number }>
   createFontJob(sampleId: number): Promise<{ jobId: number; status: FontJobStatus }>
   getFontJob(jobId: number): Promise<FontJob>
-  listFonts(): Promise<Font[]>
+  /** 불량 칸만 다시 보내기 → 새 작업 */
+  rewriteCells(jobId: number, cells: { codepoint: string; image: Blob }[]): Promise<{ jobId: number; status: FontJobStatus }>
+  /** jobId 없으면 가장 최근 폰트. 아직 없으면 null */
+  getFont(jobId?: number | null): Promise<Font | null>
   listDocuments(): Promise<DocumentSummary[]>
   getDocument(id: number): Promise<DocumentDetail>
   createDocument(body: DocumentBody): Promise<{ documentId: number }>
@@ -107,7 +135,15 @@ export const DEFAULT_SETTINGS: DocumentSettings = {
   fontId: null,
   version: 'v1',
   background: 'grid',
-  fontSize: 16,
+  fontSize: 14, // 백엔드 기본값과 맞춤
   lineHeight: 1.8,
   letterSpacing: 0,
 }
+
+/** 폰트에서 READY 인 버전의 URL */
+export const fontUrl = (font: Font | null, version: FontVersion) =>
+  font?.versions.find((v) => v.version === version && v.status === 'READY')?.url ?? null
+
+/** 'U+AC00' → '가' */
+export const charOf = (cell: BadCell) =>
+  cell.char ?? String.fromCodePoint(parseInt(cell.codepoint.replace(/^U\+/, ''), 16))

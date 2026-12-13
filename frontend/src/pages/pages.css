@@ -23,7 +23,7 @@
   gap: var(--space-2);
   min-height: 100%;
   padding: var(--space-2);
-  background: #fff;
+  background: var(--beige);
 }
 
 .center-screen--gray {
@@ -48,14 +48,65 @@
 
 .login__signup {
   font: 400 12px/1.2 'Pretendard Variable', Pretendard, sans-serif;
+  color: var(--gray);
   text-decoration: underline;
 }
 
-/* ---------- 라이브러리 ---------- */
+/* ---------- 라이브러리 (Figma wireframe_2: library) ---------- */
 .library {
+  display: flex;
   min-height: 100%;
-  padding: 31px var(--space-4) var(--space-4);
-  background: var(--bg);
+  background: var(--beige);
+  color: var(--gray);
+}
+
+/* 왼쪽 문서함 패널: 223px, 흰 바탕 + 노란 오른쪽 선 */
+.library__side {
+  flex: 0 0 223px;
+  padding: 31px var(--space-4);
+  background: #fff;
+  border-right: 1px solid var(--yellow);
+}
+
+.library__title {
+  margin: 0;
+  font: var(--text-xl);
+  color: var(--gray);
+  white-space: nowrap;
+}
+
+.library__nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 54px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.library__nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: var(--text-md);
+  color: var(--gray);
+}
+
+.library__nav-icon {
+  width: 24px;
+  height: 24px;
+  background: var(--placeholder);
+}
+
+.library__nav-item[aria-current='page'] .library__nav-icon {
+  background: var(--yellow);
+}
+
+.library__main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  padding: 29px var(--space-4) var(--space-4);
 }
 
 .library__header {
@@ -65,30 +116,115 @@
   gap: var(--space-2);
 }
 
-.library__title {
-  margin: 0;
-  font: var(--text-xl);
-}
-
 .library__actions {
   display: flex;
+  align-items: center;
   gap: var(--space-1);
+  margin-left: auto;
 }
 
-.icon-btn {
+.library__search {
+  width: 200px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--yellow);
+  border-radius: var(--radius);
+  background: #fff;
+  font: var(--text-sm);
+  color: var(--gray);
+}
+
+/* 내 손글씨 관리: 상태 점 + 글자 */
+.font-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: var(--space-1);
+  border: 1px solid var(--yellow);
+  border-radius: var(--radius);
+  background: #fff;
+  font: var(--text-sm);
+  color: var(--gray);
+  white-space: nowrap;
+}
+
+.font-chip__dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--placeholder);
+}
+
+.font-chip__dot--ready {
+  background: #00c21d;
+}
+
+.font-chip__dot--running {
+  background: var(--yellow);
+}
+
+/* 40x40 정사각 버튼: 흰 바탕 + 노란 테두리 / 설정은 노란 바탕 */
+.square-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 40px;
   height: 40px;
+  border: 1px solid var(--yellow);
   border-radius: var(--radius);
-  background: var(--bar);
-  color: #fff;
+  background: #fff;
 }
 
-.icon-btn svg {
-  width: 22px;
-  height: 22px;
+.square-btn--yellow,
+.square-btn[aria-pressed='true'],
+.square-btn[aria-expanded='true']:not(.square-btn--yellow) {
+  background: var(--yellow);
+}
+
+.square-btn[aria-pressed='true'] img,
+.square-btn[aria-expanded='true']:not(.square-btn--yellow) img {
+  filter: brightness(0) invert(1);
+}
+
+.library__menu-anchor {
+  position: relative;
+}
+
+/* + 메뉴: 노란 바탕 136px, 항목 사이 흰 선 */
+.drop-menu {
+  position: absolute;
+  top: 0;
+  left: 0; /* Figma: + 버튼 자리에서 오른쪽으로 펼쳐짐 */
+  display: flex;
+  flex-direction: column;
+  width: 136px;
+  border-radius: var(--radius);
+  background: var(--yellow);
+  overflow: hidden;
+  z-index: 20;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+
+.drop-menu--end {
+  left: auto;
+  right: 0;
+}
+
+.drop-menu button {
+  padding: 12px var(--space-1);
+  font: var(--text-sm);
+  color: #fff;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.drop-menu button + button {
+  border-top: 1px solid #fff;
+}
+
+.drop-menu button:hover {
+  background: rgba(255, 255, 255, 0.15);
 }
 
 .library__error {
@@ -96,45 +232,66 @@
   color: #b00020;
 }
 
-/* Figma: 카드 217.6 x 308, 열 간격 ~60, 행 간격 ~59 */
+.library__dismiss {
+  margin-left: var(--space-1);
+  text-decoration: underline;
+}
+
+/* Figma: 카드 257 x 308, 3열, 열 간격 44 / 행 간격 31 */
 .library__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(217.6px, 100%), 217.6px));
-  justify-content: space-evenly;
-  column-gap: 60px;
-  row-gap: 32px;
-  margin-top: 32px;
-  position: relative;
+  grid-template-columns: repeat(auto-fill, minmax(min(257px, 100%), 257px));
+  justify-content: center;
+  column-gap: 44px;
+  row-gap: 31px;
+  margin-top: 29px;
 }
 
 .doc-card {
   position: relative;
+}
+
+.doc-card__open {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-}
-
-.doc-card__new,
-.doc-card__open {
-  display: block;
   width: 100%;
-  aspect-ratio: 217.6 / 308;
+  height: 308px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
   background: #fff;
-  border: 0.37px solid var(--paper-border);
+  overflow: hidden;
+  text-align: left;
 }
 
-.doc-card__new {
-  font: var(--text-sm);
+/* 미리보기: 위 23px, 좌우 18px 띄우고 아래 카드 띠에서 잘림 */
+.doc-card__thumb {
+  flex: 1;
+  min-height: 0;
+  padding: 23px 18px 0;
+  overflow: hidden;
 }
 
-.doc-card__open .paper {
-  height: 100%;
-  border: none;
+.doc-card__thumb .paper {
+  box-shadow: none;
+  border-color: #eee;
 }
 
-.doc-card__open:hover,
-.doc-card__new:hover:not(:disabled) {
-  box-shadow: 0 0 0 3px var(--yellow);
+.doc-card__title {
+  flex: 0 0 88px;
+  display: flex;
+  align-items: center;
+  padding: 0 26px;
+  border-top: 1px solid var(--line);
+  font: var(--text-md);
+  color: var(--gray);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.doc-card__open:hover {
+  border-color: var(--yellow);
+  box-shadow: 0 0 0 2px var(--yellow);
 }
 
 .doc-card__delete {
@@ -169,30 +326,38 @@
   }
 }
 
-.doc-card__title {
-  margin: 0;
-  font: var(--text-sm);
-  text-align: center;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* 빈 문서함: 왼쪽 패널 없이 화면 가운데 안내 문구 */
+.library--empty .library__main {
+  display: flex;
+  flex-direction: column;
 }
 
-/* 빈 라이브러리: 첫 줄 가운데에 안내 문구 */
 .library__empty {
-  grid-column: 2 / -1;
-  align-self: end;
-  margin: 0 0 var(--space-4);
+  margin: auto 0;
   font: var(--text-md);
+  color: var(--gray);
   text-align: center;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 760px) {
   .library {
+    flex-direction: column;
+  }
+  .library__side {
+    flex-basis: auto;
+    padding: var(--space-2);
+    border-right: none;
+    border-bottom: 1px solid var(--yellow);
+  }
+  .library__nav {
+    flex-direction: row;
+    margin-top: var(--space-2);
+  }
+  .library__main {
     padding: var(--space-2);
   }
-  .library__empty {
-    grid-column: 1 / -1;
+  .library__header {
+    flex-wrap: wrap;
   }
 }
 
@@ -209,6 +374,7 @@
   width: min(790px, 100%);
   margin: 0 auto var(--space-4);
   background: #fff;
+  box-shadow: var(--paper-shadow);
   user-select: none;
 }
 
@@ -254,6 +420,85 @@
   width: min(348.8px, 100%);
   height: auto;
   background: #fff;
+  border: 1px solid var(--page-border);
+}
+
+/* 양식이 1장이 되면서 미리보기도 1장 (Figma 미리보기 장 크기의 1.4배) */
+.register__page--single {
+  width: min(494px, 100%);
+}
+
+/* ---------- 불량 칸 다시 쓰기 ---------- */
+.rewrite {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.rewrite__desc {
+  margin: 0 0 var(--space-4);
+  font: var(--text-md);
+  color: var(--gray);
+  text-align: center;
+}
+
+.rewrite__grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+.rewrite__cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.rewrite__cell figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.rewrite__char {
+  font: var(--text-lg);
+  color: var(--gray);
+}
+
+.rewrite__clear {
+  font: var(--text-sm);
+  color: var(--gray);
+  text-decoration: underline;
+}
+
+/* 백엔드가 자르는 칸 비율 216 x 240 */
+.rewrite__box {
+  position: relative;
+  width: 162px;
+  aspect-ratio: 216 / 240;
+  background: #fff;
+  border: 1px solid var(--page-border);
+  box-shadow: var(--paper-shadow);
+}
+
+/* 따라 쓰기용 흐린 글자 (보내는 이미지에는 안 들어감) */
+.rewrite__guide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 400 110px/1 'Pretendard Variable', Pretendard, sans-serif;
+  color: #ececec;
+  pointer-events: none;
+}
+
+.rewrite__reason {
+  margin: 0;
+  max-width: 162px;
+  font: 400 13px/1.4 'Pretendard Variable', Pretendard, sans-serif;
+  color: #999;
 }
 
 /* ---------- 에디터 ---------- */
@@ -262,51 +507,56 @@
   border: none;
   background: transparent;
   font: var(--text-lg);
+  color: var(--gray);
   text-align: center;
   border-radius: var(--radius);
 }
 
 .editor__title:hover,
 .editor__title:focus {
-  background: rgba(255, 255, 255, 0.25);
+  background: var(--bg);
   outline: none;
 }
 
 .editor__save {
   align-self: center;
   font: 400 14px/1 'Pretendard Variable', Pretendard, sans-serif;
-  color: #333;
-}
-
-.toolbar__group {
-  display: contents;
+  color: #999;
 }
 
 .editor__body {
   position: relative;
   flex: 1;
   overflow: auto;
-  padding: 29px var(--space-2) var(--space-4);
+  padding: 41px var(--space-2) var(--space-4);
 }
 
-/* Figma: 용지 790px 폭 (595pt x 1.328) */
+/* Figma editer: 용지 764px 폭 (595pt x 1.284), 그림자 */
 .editor__paper {
-  width: min(790px, 100%);
+  width: min(764px, 100%);
   margin: 0 auto;
 }
 
-/* 위치·크기는 Editor 에서 pt 단위로 계산 */
-.editor__title-band {
+/* 글자 아랫선 재기용 (안 보임) */
+.editor__probe {
   position: absolute;
-  display: flex;
-  align-items: center;
-  overflow: hidden;
+  left: 0;
+  top: 0;
+  visibility: hidden;
   white-space: nowrap;
-  color: #111;
+  pointer-events: none;
 }
 
+.editor__probe span {
+  display: inline-block;
+  width: 0;
+  height: 0;
+}
+
+/* 위치·크기는 Editor 에서 pt 단위로 계산 (pdf_maker.py 와 같은 규칙) */
 .editor__text {
   position: absolute;
+  padding: 0; /* 기본 2px 안쪽 여백 없애야 PDF 와 줄이 맞음 */
   border: none;
   outline: none;
   resize: none;
@@ -314,65 +564,143 @@
   color: #111;
 }
 
+/* 조절 패널 + 용지 영역을 나란히 */
+.editor__workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.editor__workspace .editor__body {
+  min-width: 0;
+}
+
+/* Figma editer_2: 왼쪽 223px 베이지 패널, 오른쪽 #9a9a9a 선 */
 .editor__panel {
-  position: fixed;
-  top: 122px;
-  right: 0;
-  bottom: 0;
-  width: 280px;
+  flex: 0 0 223px;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  background: #fff;
-  border-left: 1px solid var(--paper-border);
-  box-shadow: -4px 0 16px rgba(0, 0, 0, 0.08);
+  gap: 50px;
+  padding: 53px var(--space-4) var(--space-4);
+  background: var(--beige);
+  border-right: 1px solid var(--line);
   overflow-y: auto;
-  z-index: 5;
 }
 
-.editor__panel h2 {
-  margin: 0;
-  font: var(--text-md);
-}
-
-.editor__panel label,
+.range,
+.editor__field,
 .editor__bg {
   display: flex;
   flex-direction: column;
+  gap: 21px;
+  font: var(--text-md);
+  color: var(--gray);
+}
+
+.range__label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.range__label output {
+  font: var(--text-sm);
+  font-size: 13px;
+  color: #999;
+}
+
+/* 노란 채움(--fill) + 회색 1px 선 + 노란 점 9px */
+.range input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 141px;
+  max-width: 100%;
+  height: 9px;
+  margin: 0;
+  background: linear-gradient(var(--yellow), var(--yellow)) 0 50% / var(--fill, 50%) 3px no-repeat,
+    linear-gradient(var(--gray), var(--gray)) 0 50% / 100% 1px no-repeat;
+  cursor: pointer;
+}
+
+.range input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 9px;
+  height: 9px;
+  border: none;
+  border-radius: 50%;
+  background: var(--yellow);
+}
+
+.range input[type='range']::-moz-range-thumb {
+  width: 9px;
+  height: 9px;
+  border: none;
+  border-radius: 50%;
+  background: var(--yellow);
+}
+
+.editor__field {
   gap: var(--space-1);
   font: var(--text-sm);
 }
 
-.editor__panel label > span {
-  display: flex;
-  justify-content: space-between;
-}
-
-.editor__panel select {
+.editor__field select {
   padding: var(--space-1);
   border-radius: var(--radius);
-  border: 1px solid #ccc;
+  border: 1px solid var(--btn-border);
+  background: #fff;
   font: var(--text-sm);
+  color: var(--gray);
 }
 
-.editor__panel input[type='range'] {
-  accent-color: var(--yellow);
+.editor__bg {
+  gap: var(--space-1);
+  font: var(--text-sm);
 }
 
 .editor__bg > div {
   display: flex;
-  gap: var(--space-1);
+  gap: 4px;
 }
 
 .editor__bg .btn {
   flex: 1;
+  padding: 6px 0;
   font: var(--text-sm);
 }
 
 .editor__bg .btn[aria-pressed='true'] {
   background: var(--yellow);
+  border-color: var(--yellow);
   color: #fff;
+}
+
+.editor__notice {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  background: var(--beige);
+  border-bottom: 1px solid var(--yellow);
+  font: var(--text-sm);
+  color: var(--gray);
+  text-align: center;
+}
+
+.editor__notice button {
+  margin-left: var(--space-1);
+  text-decoration: underline;
+}
+
+@media (max-width: 760px) {
+  .editor__workspace {
+    flex-direction: column;
+  }
+  .editor__panel {
+    flex-basis: auto;
+    padding: var(--space-2);
+    gap: var(--space-2);
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+  }
 }
 
 .editor__hint {
@@ -451,5 +779,6 @@
 
 .library .job-banner {
   margin-top: var(--space-2);
+  border: 1px solid var(--yellow);
   border-radius: var(--radius);
 }

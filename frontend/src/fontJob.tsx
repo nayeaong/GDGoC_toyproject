@@ -5,7 +5,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { api, type FontJobStatus } from './api'
+import { api, type BadCell, type FontJobStatus } from './api'
 import './components/components.css'
 
 const KEY = 'spuksak-font-job'
@@ -15,6 +15,10 @@ export interface FontJobState {
   jobId: number
   status: FontJobStatus
   progress: number
+  badCells?: BadCell[] | null
+  errorMessage?: string | null
+  /** AI 서버 대기열에서 5분 넘게 기다리는 중 */
+  waiting?: boolean
 }
 
 interface Ctx {
@@ -27,8 +31,18 @@ const FontJobContext = createContext<Ctx>({ job: null, start: () => {}, clear: (
 
 export const useFontJob = () => useContext(FontJobContext)
 
-export const isRunning = (job: FontJobState | null) =>
-  !!job && job.status !== 'DONE' && job.status !== 'FAILED'
+/** 끝난 상태: 완료 / 실패 / 불량 칸 다시 쓰기 필요 */
+const FINISHED: FontJobStatus[] = ['DONE', 'FAILED', 'NEEDS_REWRITE']
+
+export const isRunning = (job: FontJobState | null) => !!job && !FINISHED.includes(job.status)
+
+/** 진행 띠·대기 화면에 보일 상태 문구 */
+export function statusText(job: FontJobState) {
+  if (job.status === 'CROPPING') return '사진에서 칸을 자르는 중'
+  if (job.waiting) return 'AI 서버가 바빠서 생성 대기 중이에요'
+  if (job.status === 'QUEUED') return '생성 대기 중'
+  return null
+}
 
 /** 진행률로 남은 시간(분) 대략 계산, 최대 30분 기준 */
 export const minutesLeft = (progress: number) => Math.max(1, Math.ceil(((100 - progress) / 100) * 30))
@@ -70,7 +84,7 @@ function browserNotify(title: string, body: string) {
 
 export function FontJobProvider({ children }: { children: ReactNode }) {
   const [job, setJob] = useState<FontJobState | null>(load)
-  const [toast, setToast] = useState<'done' | 'failed' | null>(null)
+  const [toast, setToast] = useState<'done' | 'failed' | 'rewrite' | null>(null)
   const location = useLocation()
   // 등록 화면에 있으면 그 화면의 완료/에러 오버레이가 보이므로 토스트는 생략
   const onRegister = useRef(false)
@@ -109,8 +123,18 @@ export function FontJobProvider({ children }: { children: ReactNode }) {
       try {
         const res = await api.getFontJob(jobId)
         if (!alive) return
-        update({ jobId, status: res.status, progress: res.progress })
-        if (res.status === 'DONE') {
+        update({
+          jobId,
+          status: res.status,
+          progress: res.progress,
+          badCells: res.badCells,
+          errorMessage: res.errorMessage,
+          waiting: res.waiting,
+        })
+        if (res.status === 'NEEDS_REWRITE') {
+          browserNotify('다시 써야 할 글자가 있어요', '알아보기 어려운 칸만 다시 써 주세요.')
+          if (!onRegister.current) setToast('rewrite')
+        } else if (res.status === 'DONE') {
           browserNotify('내 손글씨가 등록됐어요!', '이제 손글씨로 과제를 써 보세요.')
           if (!onRegister.current) setToast('done')
         } else if (res.status === 'FAILED') {
@@ -134,9 +158,18 @@ export function FontJobProvider({ children }: { children: ReactNode }) {
       {children}
       {toast && (
         <div className={`toast ${toast === 'failed' ? 'toast--error' : ''}`} role="status" aria-live="polite">
-          <span>{toast === 'done' ? '내 손글씨가 등록됐어요!' : '손글씨 등록 중 에러가 발생했어요.'}</span>
+          <span>
+            {toast === 'done'
+              ? '내 손글씨가 등록됐어요!'
+              : toast === 'rewrite'
+                ? '다시 써야 할 글자가 있어요.'
+                : '손글씨 등록 중 에러가 발생했어요.'}
+          </span>
           {toast === 'failed' && (
             <Link to="/register" onClick={() => { setToast(null); clear() }}>다시 등록하기</Link>
+          )}
+          {toast === 'rewrite' && (
+            <Link to="/register" onClick={() => setToast(null)}>다시 쓰러 가기</Link>
           )}
           <button onClick={() => setToast(null)} aria-label="알림 닫기">✕</button>
         </div>
@@ -148,12 +181,19 @@ export function FontJobProvider({ children }: { children: ReactNode }) {
 /** 라이브러리·에디터 상단에 보이는 진행 상태 띠 */
 export function FontJobBanner() {
   const { job } = useFontJob()
+  if (job?.status === 'NEEDS_REWRITE') {
+    return (
+      <Link to="/register" className="job-banner" role="status">
+        다시 써야 할 글자가 {job.badCells?.length ?? 0}개 있어요. 눌러서 다시 쓰기
+      </Link>
+    )
+  }
   if (!isRunning(job)) return null
   return (
     <Link to="/register" className="job-banner" role="status">
       <span className="spinner spinner--small" aria-hidden="true" />
       <span>
-        내 손글씨 만드는 중… {job!.progress}% · 약 {minutesLeft(job!.progress)}분 남음
+        {statusText(job!) ?? `내 손글씨 만드는 중… ${job!.progress}% · 약 ${minutesLeft(job!.progress)}분 남음`}
       </span>
       <span className="job-banner__bar" style={{ width: `${job!.progress}%` }} aria-hidden="true" />
     </Link>
