@@ -1,6 +1,6 @@
-# 손글씨 템플릿 만들기 -> template_spec.json(칸 좌표) + 인쇄용 PDF + PNG
+# 손글씨 템플릿 만들기 -> app/template_spec.json(칸 좌표) + 인쇄용 PDF + PNG
 # 실행 : backend 폴더에서  .venv\Scripts\python tools\make_template.py
-# 글자 목록 바뀌면 KOREAN만 고치고 다시 실행 -> 좌표 · 양식 같이 바뀜
+# 글자 목록 바뀌면 KOREAN · SYMBOLS만 고치고 다시 실행 -> 좌표 · 양식 같이 바뀜
 
 import base64
 import json
@@ -14,22 +14,23 @@ BACKEND = Path(__file__).resolve().parent.parent
 VERSION = 1
 
 # 1. 글자 목록 (한글 40 + 숫자 10 + 기본 기호 14 = 64칸)
-# 한글은 임시!! -> AI 파트 목록 오면 교체
+# 한글 뒤 12자(갑~헌)는 임시!! -> AI 파트 확인 필요
 KOREAN = "새벽노을광화문역푸른숲속작은집뜰밤하늘별빛쏟아지듯퍼졌네갑읽앉쌓괜흙의웬다람쥐헌"
 DIGITS = "0123456789"
-SYMBOLS = "•−×÷=≠<>≤≥()√π"  # − 는 빼기 기호(U+2212), 키보드 - 아님
+SYMBOLS = "+−×÷=≠<>≤≥()√π"  # − 는 빼기 기호(U+2212), 키보드 - 아님
 CHARS = KOREAN + DIGITS + SYMBOLS
 
 # 2. 양식 크기 (단위 mm, A4 = 210 x 297)
 PAGE_W, PAGE_H = 210, 297
-MARKER = 15                      # 모서리 마커 한 변
-MARKER_POS = {                   # 마커 번호 -> 왼쪽 위 좌표 (0 왼위, 1 오위, 2 오아래, 3 왼아래)
+MARKER = 15  # 모서리 마커 한 변
+# 마커 번호 -> 왼쪽 위 좌표 (0 왼위, 1 오위, 2 오아래, 3 왼아래)
+MARKER_POS = {
     0: (10, 10), 1: (185, 10), 2: (185, 272), 3: (10, 272),
 }
 COLS = 8
-CELL_W, LABEL_H, BOX_H = 21, 6, 23   # 칸 너비, 위쪽 글자 안내 줄, 쓰는 칸 높이
-GRID_X, GRID_Y = 21, 32              # 첫 칸 왼쪽 위
-CROP_INSET = 1.5                     # 자를 때 테두리선 빼려고 안쪽으로 들어가는 여백
+CELL_W, LABEL_H, BOX_H = 21, 6, 23  # 칸 너비, 위쪽 글자 줄, 쓰는 칸 높이
+GRID_X, GRID_Y = 21, 32  # 첫 칸 왼쪽 위
+CROP_INSET = 1.5  # 자를 때 테두리선 빼려고 안쪽으로 들어감
 
 
 def make_spec() -> dict:
@@ -106,7 +107,7 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch()
         for sample in (False, True):
-            name = f"template_v{VERSION}" + ("_sample" if sample else "")
+            name = "template" + ("_sample" if sample else "")
             # 300dpi 정도 그림 (A4 = 794 x 1123 css px)
             page = browser.new_page(viewport={"width": 794, "height": 1123}, device_scale_factor=3.125)
             page.set_content(make_html(spec, sample), wait_until="networkidle")

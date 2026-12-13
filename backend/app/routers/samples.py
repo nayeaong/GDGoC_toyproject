@@ -3,6 +3,7 @@ import uuid
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 
 from app.auth import get_current_user
+from app.cropper import TEMPLATE_VERSION
 from app.errors import ApiError
 from app.supabase_client import supabase
 
@@ -39,7 +40,8 @@ def upload_sample(
     # 3. samples 표에 기록 (user_id, 경로, source)
     result = (
         supabase.table("samples")
-        .insert({"user_id": user_id, "file_path": file_path, "source": source})
+        .insert({"user_id": user_id, "file_path": file_path, "source": source,
+                 "template_version": TEMPLATE_VERSION})  # 어떤 양식으로 쓴 사진인지
         .execute()
     )
 

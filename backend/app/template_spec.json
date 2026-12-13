@@ -529,8 +529,8 @@
       ]
     },
     {
-      "char": "•",
-      "codepoint": "U+2022",
+      "char": "+",
+      "codepoint": "U+002B",
       "box": [
         63,
         212,

@@ -76,7 +76,7 @@ def create_font_job(body: FontJobBody, user_id: str = Depends(get_current_user))
     job_id = new_job(user_id, sample["id"])
     try:
         photo = supabase.storage.from_("samples").download(sample["file_path"])
-        cells = crop_cells(photo, load_spec(sample.get("template_version", 1)))
+        cells = crop_cells(photo, load_spec())
     except CropError as e:  # 마커 못 찾음 -> 다시 찍어야 함
         fail(job_id, str(e))
         raise ApiError(400, "INVALID_INPUT", str(e))

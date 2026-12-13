@@ -1,4 +1,4 @@
-# 템플릿 사진 -> 펴기(원근 보정) -> 칸별로 자르기
+# 양식 사진 -> 펴기(원근 보정) -> 칸별로 자르기
 # 백은 자르기까지만!! 크기 조절 · 흑백 변환은 AI가 함
 
 import json
@@ -9,14 +9,14 @@ import numpy as np
 
 PX_PER_MM = 12  # 편 사진 해상도 (A4 -> 2520 x 3564, 약 300dpi)
 SPEC_DIR = Path(__file__).resolve().parent
+TEMPLATE_VERSION = 1  # 양식 바뀌면 올리기 (tools/make_template.py)
 
 
 class CropError(Exception):  # 마커 못 찾음 등 -> 사용자한테 다시 찍어달라고 해야 함
     pass
 
 
-def load_spec(version: int = 1) -> dict:
-    # 지금은 v1 하나뿐 -> 양식 바뀌면 template_spec_v2.json 식으로 추가
+def load_spec() -> dict:
     return json.loads((SPEC_DIR / "template_spec.json").read_text(encoding="utf-8"))
 
 
