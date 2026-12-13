@@ -20,13 +20,6 @@ FIRST_LINE = {"lined": 80.5, "grid": 20.5, "blank": 20}  # 배경마다 글 시�
 MATH = re.compile(r"\$\$(.+?)\$\$|\$(.+?)\$", re.S)  # $$가운데 수식$$, $줄 안 수식$
 
 
-def jitter(i: int) -> str:
-    # 글자마다 살짝 기울이기 -> 손글씨 느낌
-    rotate = ((i * 7) % 11 - 5) * 0.4  # -2 ~ 2도
-    move = ((i * 3) % 7 - 3) * 0.02    # 위아래 조금
-    return f"transform:translateY({move:.2f}em) rotate({rotate:.1f}deg)"
-
-
 def line_height(settings: dict) -> float:
     # 줄노트 · 모눈이면 줄 간격을 20 단위로 -> 글이 줄 위에 앉게
     want = settings.get("fontSize", 14) * settings.get("lineHeight", 1.8)
@@ -35,15 +28,14 @@ def line_height(settings: dict) -> float:
     return want
 
 
-def body_html(content: str, use_jitter: bool) -> str:
-    out, i, pos = [], 0, 0
+def body_html(content: str) -> str:
+    out, pos = [], 0
     for m in MATH.finditer(content):
         display = m.group(1) is not None
         before = content[pos:m.start()]
         if display and before.endswith("\n"):  # 가운데 수식 앞뒤 빈 줄 안 생기게
             before = before[:-1]
-        out.append(text_html(before, use_jitter, i))
-        i += m.start() - pos
+        out.append(html.escape(before))
         if display:
             out.append(f'<div class="dmath">{html.escape(m.group(1))}</div>')
         else:
@@ -51,20 +43,8 @@ def body_html(content: str, use_jitter: bool) -> str:
         pos = m.end()
         if display and content.startswith("\n", pos):
             pos += 1
-    out.append(text_html(content[pos:], use_jitter, i))
+    out.append(html.escape(content[pos:]))
     return "".join(out)
-
-
-def text_html(text: str, use_jitter: bool, start: int) -> str:
-    if not use_jitter:
-        return html.escape(text)
-    parts = []
-    for k, ch in enumerate(text):
-        if ch.isspace():
-            parts.append(ch)
-        else:
-            parts.append(f'<span class="c" style="{jitter(start + k)}">{html.escape(ch)}</span>')
-    return "".join(parts)
 
 
 def header_html(header: dict | None, background: str) -> str:
@@ -102,7 +82,6 @@ def make_pdf(content: str, settings: dict, font: bytes, header: dict | None = No
     letter-spacing: {settings.get('letterSpacing', 0)}pt;
     white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere;
   }}
-  .c {{ display: inline-block; }}
   .header {{ text-align: right; font-size: 0.8em; }}
   .header.top {{ position: absolute; top: 46pt; right: {SIDE}pt; }}
   .imath {{ display: inline-block; height: 0; vertical-align: top; position: relative; white-space: nowrap; }}
@@ -112,7 +91,7 @@ def make_pdf(content: str, settings: dict, font: bytes, header: dict | None = No
   .katex {{ font-family: 'MyHand', KaTeX_Main, serif !important; }}
 </style></head><body>
 <img class="bg" src="data:image/svg+xml;base64,{base64.b64encode(bg).decode()}">
-<div class="doc">{header_html(header, background)}{body_html(content, settings.get('jitter', True))}</div>
+<div class="doc">{header_html(header, background)}{body_html(content)}</div>
 <script>
   document.querySelectorAll('.imath').forEach(el => katex.render(el.textContent, el, {{ throwOnError: false }}));
   document.querySelectorAll('.dmath').forEach(el => katex.render(el.textContent, el, {{ displayMode: true, throwOnError: false }}));
