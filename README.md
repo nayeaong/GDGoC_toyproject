@@ -40,10 +40,10 @@ main        ← 항상 돌아가는 최종본 (발표 / 시연용)
  │
  └─ develop     ← 파트별 작업을 합쳐서 테스트하는 곳
       │
-      ├─ feat/front-upload
-      ├─ feat/back-api
-      ├─ feat/ai-unet
-      └─ feat/design-icons
+      ├─ feature/front-upload
+      ├─ feature/back-api
+      ├─ feature/ai-unet
+      └─ feature/design-icons
 ```
 
 <br>
@@ -51,8 +51,8 @@ main        ← 항상 돌아가는 최종본 (발표 / 시연용)
 | 브랜치 | 역할 | 누가, 어떻게 합치나요? |
 | :-- | :-- | :-- |
 | `main` | 항상 실행되는 최종본 | 통합 담당이 `develop`에서 PR로만 합쳐요 |
-| `develop` | 전체 기능을 합쳐서 테스트 | 각 파트가 `feat/*`에서 PR로 합쳐요 |
-| `feat/*` | 기능 하나를 개발하는 작업 공간 | 각자 `develop`에서 새로 만들어요 |
+| `develop` | 전체 기능을 합쳐서 테스트 | 각 파트가 `feature/*`에서 PR로 합쳐요 |
+| `feature/*` | 기능 하나를 개발하는 작업 공간 | 각자 `develop`에서 새로 만들어요 |
 
 <br>
 
@@ -70,14 +70,14 @@ main        ← 항상 돌아가는 최종본 (발표 / 시연용)
 
 <br>
 
-### 2. 작업 브랜치 이름은 `feat/파트-기능` 으로 지어요
+### 2. 작업 브랜치 이름은 `feature/파트-기능` 으로 지어요
 
 | 파트 | 접두어 | 예시 |
 | :-- | :-- | :-- |
-| 프론트엔드 | `feat/front-` | `feat/front-upload`, `feat/front-preview` |
-| 백엔드 | `feat/back-` | `feat/back-api`, `feat/back-supabase` |
-| AI | `feat/ai-` | `feat/ai-unet`, `feat/ai-symbol` |
-| 디자인 | `feat/design-` | `feat/design-icons` |
+| 프론트엔드 | `feature/front-` | `feature/front-upload`, `feature/front-preview` |
+| 백엔드 | `feature/back-` | `feature/back-api`, `feature/back-supabase` |
+| AI | `feature/ai-` | `feature/ai-unet`, `feature/ai-symbol` |
+| 디자인 | `feature/design-` | `feature/design-icons` |
 
 > 버그 수정은 `fix/파트-내용` 으로 지어도 좋아요. (예: `fix/front-upload-error`)
 
@@ -91,16 +91,16 @@ main        ← 항상 돌아가는 최종본 (발표 / 시연용)
       git pull origin develop
 
 ② 내 작업 브랜치 만들기
-      git checkout -b feat/ai-unet
+      git checkout -b feature/ai-unet
 
 ③ 작업하고 커밋하기
       git add .
       git commit -m "feat: U-Net 보정 모델 추가"
 
 ④ 내 브랜치 올리기
-      git push origin feat/ai-unet
+      git push origin feature/ai-unet
 
-⑤ GitHub에서 PR 만들기   (feat/ai-unet  →  develop)
+⑤ GitHub에서 PR 만들기   (feature/ai-unet  →  develop)
 ```
 
 <br>
