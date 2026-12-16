@@ -11,13 +11,12 @@ import cv2
 from playwright.sync_api import sync_playwright
 
 BACKEND = Path(__file__).resolve().parent.parent
-VERSION = 1
+VERSION = 2
 
-# 1. 글자 목록 (한글 40 + 숫자 10 + 기본 기호 14 = 64칸)
-# 한글 뒤 12자(갑~헌)는 임시!! -> AI 파트 확인 필요
-KOREAN = "새벽노을광화문역푸른숲속작은집뜰밤하늘별빛쏟아지듯퍼졌네갑읽앉쌓괜흙의웬다람쥐헌"
+# 1. 글자 목록 (한글 40 + 숫자 10 + 기호 10 = 60칸) -> AI 파트가 정해준 글자
+KOREAN = "력밖몫원앉많듣쌀닭삶넓곬핥읊싫꿈집값멋했향낮꽃엌붙숲좋띄빠찌체퀴퇴표얘계화왜웨유"
 DIGITS = "0123456789"
-SYMBOLS = "+−×÷=≠<>≤≥()√π"  # − 는 빼기 기호(U+2212), 키보드 - 아님
+SYMBOLS = "−<(|[{√π∫Σ"  # − 는 빼기 기호(U+2212), 키보드 - 아님
 CHARS = KOREAN + DIGITS + SYMBOLS
 
 # 2. 양식 크기 (단위 mm, A4 = 210 x 297)
@@ -34,7 +33,7 @@ CROP_INSET = 1.5  # 자를 때 테두리선 빼려고 안쪽으로 들어감
 
 
 def make_spec() -> dict:
-    assert len(CHARS) == 64 and len(set(CHARS)) == 64, "글자 수 64개 · 중복 없는지 확인!!"
+    assert len(CHARS) == 60 and len(set(CHARS)) == 60, "글자 수 60개 · 중복 없는지 확인!!"
     cells = []
     for i, ch in enumerate(CHARS):
         row, col = divmod(i, COLS)
@@ -83,7 +82,7 @@ def make_html(spec: dict, sample: bool = False) -> str:
   @page {{ size: A4; margin: 0; }}
   body {{ margin: 0; width: {PAGE_W}mm; height: {PAGE_H}mm; position: relative; font-family: 'Malgun Gothic', sans-serif; }}
   .title {{ position:absolute; left:30mm; right:30mm; top:11mm; text-align:center; font-size:15pt; font-weight:bold; }}
-  .guide {{ position:absolute; left:30mm; right:30mm; top:19mm; text-align:center; font-size:8.5pt; color:#666; }}
+  .guide {{ position:absolute; left:30mm; right:30mm; top:19mm; text-align:center; font-size:9pt; line-height:1.5; color:#444; }}
   .label {{ position:absolute; height:{LABEL_H}mm; line-height:{LABEL_H}mm; text-align:center; font-size:9pt; color:#999; }}
   .box {{ position:absolute; box-sizing:border-box; border:0.3mm solid #b9cde8; }}
   .hand {{ position:absolute; display:flex; align-items:center; justify-content:center;
@@ -91,7 +90,8 @@ def make_html(spec: dict, sample: bool = False) -> str:
   .ver {{ position:absolute; left:30mm; top:280mm; font-size:7pt; color:#aaa; }}
 </style></head><body>
 <div class="title">손글씨 폰트 만들기 템플릿</div>
-<div class="guide">회색 글자를 칸 안에 한 글자씩 크게 · 찍을 때 네 모서리 표시가 다 보이게</div>
+<div class="guide">검은 펜으로 평소 필체대로, 칸 가운데에 한 글자씩 크게 써 주세요.<br>
+칸 테두리에 닿지 않게 쓰고, 네 모서리의 검은 표시는 가리지 말아 주세요.</div>
 {''.join(parts)}
 <div class="ver">template v{VERSION}</div>
 </body></html>"""

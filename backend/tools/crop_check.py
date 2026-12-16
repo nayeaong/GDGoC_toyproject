@@ -1,7 +1,7 @@
 # 칸 자르기 눈으로 확인하기
 # 실행 : backend 폴더에서  .venv\Scripts\python tools\crop_check.py 사진경로
 #   -> 사진 없이 실행하면 가짜 사진으로 테스트 (비뚤게 + 그림자)
-# 결과 : template/check_photo.jpg (넣은 사진), template/check_cells.png (잘린 64칸)
+# 결과 : template/check_photo.jpg (넣은 사진), template/check_cells.png (잘린 60칸)
 
 import sys
 from pathlib import Path
@@ -36,6 +36,7 @@ def main():
 
     cells = crop_cells(data, load_spec())  # 마커 못 찾으면 여기서 에러
     imgs = [cv2.imdecode(np.frombuffer(b, np.uint8), 1) for b in cells.values()]
+    imgs += [np.full_like(imgs[0], 255)] * (-len(imgs) % 8)  # 마지막 줄 빈자리는 흰 칸으로
     # 8칸씩 한 줄로 붙이고, 칸 사이 빨간 선
     rows = [np.hstack([cv2.copyMakeBorder(i, 3, 3, 3, 3, cv2.BORDER_CONSTANT, value=(0, 0, 255))
                        for i in imgs[r:r + 8]]) for r in range(0, len(imgs), 8)]

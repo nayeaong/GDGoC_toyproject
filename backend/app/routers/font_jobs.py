@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from app.auth import get_current_user
@@ -30,6 +30,23 @@ def get_my_job(job_id: int, user_id: str) -> dict:
     if job["user_id"] != user_id:
         raise ApiError(403, "FORBIDDEN", "내 작업이 아니에요")
     return job
+
+
+def get_my_sample(sample_id: int, user_id: str) -> dict:
+    # 사진 하나 찾고 -> 없으면 404, 남의 거면 403
+    result = supabase.table("samples").select("*").eq("id", sample_id).execute()
+    if not result.data:
+        raise ApiError(404, "NOT_FOUND", "사진을 찾을 수 없어요")
+    sample = result.data[0]
+    if sample["user_id"] != user_id:
+        raise ApiError(403, "FORBIDDEN", "내 사진이 아니에요")
+    return sample
+
+
+def crop_sample(sample: dict) -> dict[str, bytes]:
+    # 올린 사진 받아서 칸별로 자르기
+    photo = supabase.storage.from_("samples").download(sample["file_path"])
+    return crop_cells(photo, load_spec())
 
 
 def upload_cells(job_id: int, cells: dict[str, bytes]):
@@ -66,18 +83,12 @@ def fail(job_id: int, message: str):
 # 3. 폰트 만들기 요청 -> 사진 펴고 칸 잘라서 AI 대기열에 올림
 @router.post("/font-jobs", status_code=201)
 def create_font_job(body: FontJobBody, user_id: str = Depends(get_current_user)):
-    found = supabase.table("samples").select("*").eq("id", body.sampleId).execute().data
-    if not found:
-        raise ApiError(404, "NOT_FOUND", "사진을 찾을 수 없어요")
-    sample = found[0]
-    if sample["user_id"] != user_id:
-        raise ApiError(403, "FORBIDDEN", "내 사진이 아니에요")
+    sample = get_my_sample(body.sampleId, user_id)
 
     job_id = new_job(user_id, sample["id"])
     try:
-        photo = supabase.storage.from_("samples").download(sample["file_path"])
-        cells = crop_cells(photo, load_spec())
-    except CropError as e:  # 마커 못 찾음 -> 다시 찍어야 함
+        cells = crop_sample(sample)
+    except CropError as e:  # 마커 못 찾음 -> 다시 올려야 함
         fail(job_id, str(e))
         raise ApiError(400, "INVALID_INPUT", str(e))
 
@@ -109,24 +120,20 @@ def get_font_job(job_id: int, user_id: str = Depends(get_current_user)):
     }
 
 
-# 4-1. 불량 칸만 다시 보내기 -> 새 작업으로 (정상 칸은 원래 작업에서 복사)
+# 4-1. 불량 칸만 다시 쓴 양식 사진 보내기 -> 새 작업으로 (정상 칸은 원래 작업에서 복사)
 @router.post("/font-jobs/{job_id}/rewrite", status_code=201)
-def rewrite_cells(job_id: int, files: list[UploadFile] = File(...), user_id: str = Depends(get_current_user)):
+def rewrite_cells(job_id: int, body: FontJobBody, user_id: str = Depends(get_current_user)):
     old = get_my_job(job_id, user_id)
     if old["status"] != "NEEDS_REWRITE":
         raise ApiError(400, "INVALID_INPUT", "다시 쓸 칸이 없는 작업이에요")
+    sample = get_my_sample(body.sampleId, user_id)
 
+    try:
+        cells = crop_sample(sample)
+    except CropError as e:  # 원래 작업은 그대로 -> 양식만 다시 올리면 됨
+        raise ApiError(400, "INVALID_INPUT", str(e))
     bad = {c["codepoint"] for c in old["bad_cells"]}
-    new_cells = {}
-    for f in files:  # 파일 이름 = 칸 이름 (U+AC00.png)
-        codepoint = (f.filename or "").removesuffix(".png")
-        if codepoint not in bad:
-            raise ApiError(400, "INVALID_INPUT", f"{f.filename}은 다시 쓸 칸이 아니에요")
-        if f.content_type != "image/png":
-            raise ApiError(400, "INVALID_INPUT", "png 이미지만 올릴 수 있어요")
-        new_cells[codepoint] = f.file.read()
-    if set(new_cells) != bad:
-        raise ApiError(400, "INVALID_INPUT", f"다시 쓸 칸 {len(bad)}개를 전부 보내주세요")
+    new_cells = {c: img for c, img in cells.items() if c in bad}  # 불량 칸만 쓰고 나머지는 버림
 
     new_id = new_job(user_id, old["sample_id"], retry_of=job_id)
     # 정상 칸 복사 + 다시 쓴 칸 올리기

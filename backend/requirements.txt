@@ -6,3 +6,4 @@ python-multipart
 playwright
 opencv-python-headless
 numpy
+pypdfium2

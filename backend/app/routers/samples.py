@@ -3,14 +3,14 @@ import uuid
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 
 from app.auth import get_current_user
-from app.cropper import TEMPLATE_VERSION
+from app.cropper import TEMPLATE_VERSION, CropError, pdf_to_png
 from app.errors import ApiError
 from app.supabase_client import supabase
 
 router = APIRouter()
 
 MAX_SIZE = 10 * 1024 * 1024  # 10MB
-ALLOWED_TYPES = {"image/png": "png", "image/jpeg": "jpg"}  # 받을 수 있는 사진 종류 -> 확장자
+ALLOWED_TYPES = {"image/png": "png", "image/jpeg": "jpg", "application/pdf": "pdf"}  # 받을 수 있는 파일 종류 -> 확장자
 ALLOWED_SOURCES = {"upload", "camera", "pen"}
 
 
@@ -24,17 +24,24 @@ def upload_sample(
     if source not in ALLOWED_SOURCES:
         raise ApiError(400, "INVALID_INPUT", "source는 upload, camera, pen 중 하나여야 해요")
     if file.content_type not in ALLOWED_TYPES:
-        raise ApiError(400, "INVALID_INPUT", "png, jpg 사진만 올릴 수 있어요")
+        raise ApiError(400, "INVALID_INPUT", "pdf, png, jpg 파일만 올릴 수 있어요")
 
     data = file.file.read()
     if len(data) > MAX_SIZE:
-        raise ApiError(413, "FILE_TOO_LARGE", "10MB 이하 사진만 올릴 수 있어요")
+        raise ApiError(413, "FILE_TOO_LARGE", "10MB 이하 파일만 올릴 수 있어요")
 
-    # 2. storage에 저장 -> {user_id}/랜덤이름.확장자
-    ext = ALLOWED_TYPES[file.content_type]
+    # 2. storage에 저장 -> {user_id}/랜덤이름.확장자 (PDF는 그림으로 바꿔서)
+    content_type = file.content_type
+    if content_type == "application/pdf":
+        try:
+            data = pdf_to_png(data)
+        except CropError as e:
+            raise ApiError(400, "INVALID_INPUT", str(e))
+        content_type = "image/png"
+    ext = ALLOWED_TYPES[content_type]
     file_path = f"{user_id}/{uuid.uuid4().hex}.{ext}"
     supabase.storage.from_("samples").upload(
-        file_path, data, {"content-type": file.content_type}
+        file_path, data, {"content-type": content_type}
     )
 
     # 3. samples 표에 기록 (user_id, 경로, source)

@@ -35,8 +35,8 @@ def main():
     # 2. 불량 칸 검사
     if mode == "bad":
         set_job(job_id, status="NEEDS_REWRITE", progress=20,
-                bad_cells=[{"codepoint": "U+C0C8", "reason": "faint"},  # 새
-                           {"codepoint": "U+002B", "reason": "empty"}])  # +
+                bad_cells=[{"codepoint": "U+B9CE", "reason": "faint"},  # 많
+                           {"codepoint": "U+221A", "reason": "empty"}])  # √
         print("-> 프론트는 GET /font-jobs 에서 badCells 보고 다시 쓰기 화면으로")
         return
 

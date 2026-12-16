@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "page_mm": [
     210,
     297
@@ -29,8 +29,8 @@
   "crop_inset_mm": 1.5,
   "cells": [
     {
-      "char": "새",
-      "codepoint": "U+C0C8",
+      "char": "력",
+      "codepoint": "U+B825",
       "box": [
         21,
         38,
@@ -39,8 +39,8 @@
       ]
     },
     {
-      "char": "벽",
-      "codepoint": "U+BCBD",
+      "char": "밖",
+      "codepoint": "U+BC16",
       "box": [
         42,
         38,
@@ -49,8 +49,8 @@
       ]
     },
     {
-      "char": "노",
-      "codepoint": "U+B178",
+      "char": "몫",
+      "codepoint": "U+BAAB",
       "box": [
         63,
         38,
@@ -59,8 +59,8 @@
       ]
     },
     {
-      "char": "을",
-      "codepoint": "U+C744",
+      "char": "원",
+      "codepoint": "U+C6D0",
       "box": [
         84,
         38,
@@ -69,8 +69,8 @@
       ]
     },
     {
-      "char": "광",
-      "codepoint": "U+AD11",
+      "char": "앉",
+      "codepoint": "U+C549",
       "box": [
         105,
         38,
@@ -79,8 +79,8 @@
       ]
     },
     {
-      "char": "화",
-      "codepoint": "U+D654",
+      "char": "많",
+      "codepoint": "U+B9CE",
       "box": [
         126,
         38,
@@ -89,8 +89,8 @@
       ]
     },
     {
-      "char": "문",
-      "codepoint": "U+BB38",
+      "char": "듣",
+      "codepoint": "U+B4E3",
       "box": [
         147,
         38,
@@ -99,8 +99,8 @@
       ]
     },
     {
-      "char": "역",
-      "codepoint": "U+C5ED",
+      "char": "쌀",
+      "codepoint": "U+C300",
       "box": [
         168,
         38,
@@ -109,8 +109,8 @@
       ]
     },
     {
-      "char": "푸",
-      "codepoint": "U+D478",
+      "char": "닭",
+      "codepoint": "U+B2ED",
       "box": [
         21,
         67,
@@ -119,8 +119,8 @@
       ]
     },
     {
-      "char": "른",
-      "codepoint": "U+B978",
+      "char": "삶",
+      "codepoint": "U+C0B6",
       "box": [
         42,
         67,
@@ -129,8 +129,8 @@
       ]
     },
     {
-      "char": "숲",
-      "codepoint": "U+C232",
+      "char": "넓",
+      "codepoint": "U+B113",
       "box": [
         63,
         67,
@@ -139,8 +139,8 @@
       ]
     },
     {
-      "char": "속",
-      "codepoint": "U+C18D",
+      "char": "곬",
+      "codepoint": "U+ACEC",
       "box": [
         84,
         67,
@@ -149,8 +149,8 @@
       ]
     },
     {
-      "char": "작",
-      "codepoint": "U+C791",
+      "char": "핥",
+      "codepoint": "U+D565",
       "box": [
         105,
         67,
@@ -159,10 +159,30 @@
       ]
     },
     {
-      "char": "은",
-      "codepoint": "U+C740",
+      "char": "읊",
+      "codepoint": "U+C74A",
       "box": [
         126,
+        67,
+        21,
+        23
+      ]
+    },
+    {
+      "char": "싫",
+      "codepoint": "U+C2EB",
+      "box": [
+        147,
+        67,
+        21,
+        23
+      ]
+    },
+    {
+      "char": "꿈",
+      "codepoint": "U+AFC8",
+      "box": [
+        168,
         67,
         21,
         23
@@ -172,26 +192,6 @@
       "char": "집",
       "codepoint": "U+C9D1",
       "box": [
-        147,
-        67,
-        21,
-        23
-      ]
-    },
-    {
-      "char": "뜰",
-      "codepoint": "U+B730",
-      "box": [
-        168,
-        67,
-        21,
-        23
-      ]
-    },
-    {
-      "char": "밤",
-      "codepoint": "U+BC24",
-      "box": [
         21,
         96,
         21,
@@ -199,8 +199,8 @@
       ]
     },
     {
-      "char": "하",
-      "codepoint": "U+D558",
+      "char": "값",
+      "codepoint": "U+AC12",
       "box": [
         42,
         96,
@@ -209,8 +209,8 @@
       ]
     },
     {
-      "char": "늘",
-      "codepoint": "U+B298",
+      "char": "멋",
+      "codepoint": "U+BA4B",
       "box": [
         63,
         96,
@@ -219,8 +219,8 @@
       ]
     },
     {
-      "char": "별",
-      "codepoint": "U+BCC4",
+      "char": "했",
+      "codepoint": "U+D588",
       "box": [
         84,
         96,
@@ -229,8 +229,8 @@
       ]
     },
     {
-      "char": "빛",
-      "codepoint": "U+BE5B",
+      "char": "향",
+      "codepoint": "U+D5A5",
       "box": [
         105,
         96,
@@ -239,8 +239,8 @@
       ]
     },
     {
-      "char": "쏟",
-      "codepoint": "U+C3DF",
+      "char": "낮",
+      "codepoint": "U+B0AE",
       "box": [
         126,
         96,
@@ -249,8 +249,8 @@
       ]
     },
     {
-      "char": "아",
-      "codepoint": "U+C544",
+      "char": "꽃",
+      "codepoint": "U+AF43",
       "box": [
         147,
         96,
@@ -259,8 +259,8 @@
       ]
     },
     {
-      "char": "지",
-      "codepoint": "U+C9C0",
+      "char": "엌",
+      "codepoint": "U+C5CC",
       "box": [
         168,
         96,
@@ -269,8 +269,8 @@
       ]
     },
     {
-      "char": "듯",
-      "codepoint": "U+B4EF",
+      "char": "붙",
+      "codepoint": "U+BD99",
       "box": [
         21,
         125,
@@ -279,8 +279,8 @@
       ]
     },
     {
-      "char": "퍼",
-      "codepoint": "U+D37C",
+      "char": "숲",
+      "codepoint": "U+C232",
       "box": [
         42,
         125,
@@ -289,8 +289,8 @@
       ]
     },
     {
-      "char": "졌",
-      "codepoint": "U+C84C",
+      "char": "좋",
+      "codepoint": "U+C88B",
       "box": [
         63,
         125,
@@ -299,8 +299,8 @@
       ]
     },
     {
-      "char": "네",
-      "codepoint": "U+B124",
+      "char": "띄",
+      "codepoint": "U+B744",
       "box": [
         84,
         125,
@@ -309,8 +309,8 @@
       ]
     },
     {
-      "char": "갑",
-      "codepoint": "U+AC11",
+      "char": "빠",
+      "codepoint": "U+BE60",
       "box": [
         105,
         125,
@@ -319,8 +319,8 @@
       ]
     },
     {
-      "char": "읽",
-      "codepoint": "U+C77D",
+      "char": "찌",
+      "codepoint": "U+CC0C",
       "box": [
         126,
         125,
@@ -329,8 +329,8 @@
       ]
     },
     {
-      "char": "앉",
-      "codepoint": "U+C549",
+      "char": "체",
+      "codepoint": "U+CCB4",
       "box": [
         147,
         125,
@@ -339,8 +339,8 @@
       ]
     },
     {
-      "char": "쌓",
-      "codepoint": "U+C313",
+      "char": "퀴",
+      "codepoint": "U+D034",
       "box": [
         168,
         125,
@@ -349,8 +349,8 @@
       ]
     },
     {
-      "char": "괜",
-      "codepoint": "U+AD1C",
+      "char": "퇴",
+      "codepoint": "U+D1F4",
       "box": [
         21,
         154,
@@ -359,8 +359,8 @@
       ]
     },
     {
-      "char": "흙",
-      "codepoint": "U+D759",
+      "char": "표",
+      "codepoint": "U+D45C",
       "box": [
         42,
         154,
@@ -369,8 +369,8 @@
       ]
     },
     {
-      "char": "의",
-      "codepoint": "U+C758",
+      "char": "얘",
+      "codepoint": "U+C598",
       "box": [
         63,
         154,
@@ -379,8 +379,8 @@
       ]
     },
     {
-      "char": "웬",
-      "codepoint": "U+C6EC",
+      "char": "계",
+      "codepoint": "U+ACC4",
       "box": [
         84,
         154,
@@ -389,8 +389,8 @@
       ]
     },
     {
-      "char": "다",
-      "codepoint": "U+B2E4",
+      "char": "화",
+      "codepoint": "U+D654",
       "box": [
         105,
         154,
@@ -399,8 +399,8 @@
       ]
     },
     {
-      "char": "람",
-      "codepoint": "U+B78C",
+      "char": "왜",
+      "codepoint": "U+C65C",
       "box": [
         126,
         154,
@@ -409,8 +409,8 @@
       ]
     },
     {
-      "char": "쥐",
-      "codepoint": "U+C950",
+      "char": "웨",
+      "codepoint": "U+C6E8",
       "box": [
         147,
         154,
@@ -419,8 +419,8 @@
       ]
     },
     {
-      "char": "헌",
-      "codepoint": "U+D5CC",
+      "char": "유",
+      "codepoint": "U+C720",
       "box": [
         168,
         154,
@@ -529,60 +529,10 @@
       ]
     },
     {
-      "char": "+",
-      "codepoint": "U+002B",
-      "box": [
-        63,
-        212,
-        21,
-        23
-      ]
-    },
-    {
       "char": "−",
       "codepoint": "U+2212",
       "box": [
-        84,
-        212,
-        21,
-        23
-      ]
-    },
-    {
-      "char": "×",
-      "codepoint": "U+00D7",
-      "box": [
-        105,
-        212,
-        21,
-        23
-      ]
-    },
-    {
-      "char": "÷",
-      "codepoint": "U+00F7",
-      "box": [
-        126,
-        212,
-        21,
-        23
-      ]
-    },
-    {
-      "char": "=",
-      "codepoint": "U+003D",
-      "box": [
-        147,
-        212,
-        21,
-        23
-      ]
-    },
-    {
-      "char": "≠",
-      "codepoint": "U+2260",
-      "box": [
-        168,
+        63,
         212,
         21,
         23
@@ -592,38 +542,8 @@
       "char": "<",
       "codepoint": "U+003C",
       "box": [
-        21,
-        241,
-        21,
-        23
-      ]
-    },
-    {
-      "char": ">",
-      "codepoint": "U+003E",
-      "box": [
-        42,
-        241,
-        21,
-        23
-      ]
-    },
-    {
-      "char": "≤",
-      "codepoint": "U+2264",
-      "box": [
-        63,
-        241,
-        21,
-        23
-      ]
-    },
-    {
-      "char": "≥",
-      "codepoint": "U+2265",
-      "box": [
         84,
-        241,
+        212,
         21,
         23
       ]
@@ -633,17 +553,37 @@
       "codepoint": "U+0028",
       "box": [
         105,
-        241,
+        212,
         21,
         23
       ]
     },
     {
-      "char": ")",
-      "codepoint": "U+0029",
+      "char": "|",
+      "codepoint": "U+007C",
       "box": [
         126,
-        241,
+        212,
+        21,
+        23
+      ]
+    },
+    {
+      "char": "[",
+      "codepoint": "U+005B",
+      "box": [
+        147,
+        212,
+        21,
+        23
+      ]
+    },
+    {
+      "char": "{",
+      "codepoint": "U+007B",
+      "box": [
+        168,
+        212,
         21,
         23
       ]
@@ -652,7 +592,7 @@
       "char": "√",
       "codepoint": "U+221A",
       "box": [
-        147,
+        21,
         241,
         21,
         23
@@ -662,7 +602,27 @@
       "char": "π",
       "codepoint": "U+03C0",
       "box": [
-        168,
+        42,
+        241,
+        21,
+        23
+      ]
+    },
+    {
+      "char": "∫",
+      "codepoint": "U+222B",
+      "box": [
+        63,
+        241,
+        21,
+        23
+      ]
+    },
+    {
+      "char": "Σ",
+      "codepoint": "U+03A3",
+      "box": [
+        84,
         241,
         21,
         23
