@@ -21,6 +21,10 @@ class FontJobBody(BaseModel):
     sampleId: int
 
 
+class RewriteBody(BaseModel):
+    sampleId: int | None = None  # 안 보내면 "그냥 진행하기"
+
+
 def get_my_job(job_id: int, user_id: str) -> dict:
     # 작업 하나 찾고 -> 없으면 404, 남의 거면 403
     result = supabase.table("font_jobs").select("*").eq("id", job_id).execute()
@@ -121,26 +125,31 @@ def get_font_job(job_id: int, user_id: str = Depends(get_current_user)):
 
 
 # 4-1. 불량 칸만 다시 쓴 양식 사진 보내기 -> 새 작업으로 (정상 칸은 원래 작업에서 복사)
+#      sampleId 없으면 "그냥 진행하기" -> 불량 칸도 원래 글씨 그대로 씀
 @router.post("/font-jobs/{job_id}/rewrite", status_code=201)
-def rewrite_cells(job_id: int, body: FontJobBody, user_id: str = Depends(get_current_user)):
+def rewrite_cells(job_id: int, body: RewriteBody, user_id: str = Depends(get_current_user)):
     old = get_my_job(job_id, user_id)
     if old["status"] != "NEEDS_REWRITE":
         raise ApiError(400, "INVALID_INPUT", "다시 쓸 칸이 없는 작업이에요")
-    sample = get_my_sample(body.sampleId, user_id)
 
-    try:
-        cells = crop_sample(sample)
-    except CropError as e:  # 원래 작업은 그대로 -> 양식만 다시 올리면 됨
-        raise ApiError(400, "INVALID_INPUT", str(e))
-    bad = {c["codepoint"] for c in old["bad_cells"]}
-    new_cells = {c: img for c, img in cells.items() if c in bad}  # 불량 칸만 쓰고 나머지는 버림
+    new_cells = {}
+    if body.sampleId is not None:
+        if old["retry_of"]:  # 이미 한 번 다시 쓴 작업
+            raise ApiError(400, "INVALID_INPUT", "다시 쓰기는 한 번만 할 수 있어요")
+        sample = get_my_sample(body.sampleId, user_id)
+        try:
+            cells = crop_sample(sample)
+        except CropError as e:  # 원래 작업은 그대로 -> 양식만 다시 올리면 됨
+            raise ApiError(400, "INVALID_INPUT", str(e))
+        bad = {c["codepoint"] for c in old["bad_cells"]}
+        new_cells = {c: img for c, img in cells.items() if c in bad}  # 불량 칸만 쓰고 나머지는 버림
 
     new_id = new_job(user_id, old["sample_id"], retry_of=job_id)
-    # 정상 칸 복사 + 다시 쓴 칸 올리기
+    # 나머지 칸 복사 + 다시 쓴 칸 올리기
     bucket = supabase.storage.from_("cells")
     for item in bucket.list(str(job_id), {"limit": 1000}):
         codepoint = item["name"].removesuffix(".png")
-        if item["name"].startswith("U+") and codepoint not in bad:  # 칸 이미지만 (빈 폴더 표시 파일 등 제외)
+        if item["name"].startswith("U+") and codepoint not in new_cells:  # 칸 이미지만 (빈 폴더 표시 파일 등 제외)
             bucket.copy(f"{job_id}/{item['name']}", f"{new_id}/{item['name']}")
     upload_cells(new_id, new_cells)
     queue(new_id)

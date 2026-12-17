@@ -14,7 +14,8 @@ from app.supabase_client import supabase
 router = APIRouter()
 
 
-class Header(BaseModel):  # 학번 · 이름 -> 둘 다 선택
+class Header(BaseModel):  # 학과 · 학번 · 이름 -> 다 선택
+    department: str | None = Field(None, max_length=30)
     studentId: str | None = Field(None, max_length=30)
     name: str | None = Field(None, max_length=30)
 
@@ -25,7 +26,7 @@ class PdfBody(BaseModel):
     title: str = "손글씨"
     content: str | None = None
     settings: Settings = Settings()
-    header: Header | None = None  # 첫 장 오른쪽 위에 들어감
+    header: Header | None = None  # 모든 장 오른쪽 위에 들어감
 
 
 def load_font(user_id: str, job_id: int | None, version: str) -> bytes:

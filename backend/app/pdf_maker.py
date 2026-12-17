@@ -18,6 +18,8 @@ RULE = 20      # 줄노트 · 모눈 한 칸
 FIRST_LINE = {"lined": 80.5, "grid": 20.5, "blank": 20}  # 배경마다 글 시작 위치
 
 MATH = re.compile(r"\$\$(.+?)\$\$|\$(.+?)\$", re.S)  # $$가운데 수식$$, $줄 안 수식$
+COLOR = re.compile(r"\[(red|blue)\](.*?)\[/\1\]", re.S)  # [red]빨간 글자[/red]
+COLORS = {"red": "#EB0D0D", "blue": "#0088FF"}  # 에디터 색 버튼이랑 같은 색
 
 
 def line_height(settings: dict) -> float:
@@ -44,14 +46,14 @@ def body_html(content: str) -> str:
         if display and content.startswith("\n", pos):
             pos += 1
     out.append(html.escape(content[pos:]))
-    return "".join(out)
+    return COLOR.sub(lambda m: f'<span style="color: {COLORS[m.group(1)]}">{m.group(2)}</span>', "".join(out))
 
 
 def header_html(header: dict | None, background: str) -> str:
-    # 학번 · 이름 -> 첫 장 오른쪽 위 (줄노트는 위쪽 제목 칸에)
+    # 학과 · 학번 · 이름 -> 모든 장 오른쪽 위 (줄노트는 위쪽 제목 칸에)
     if not header:
         return ""
-    text = " ".join(v for v in (header.get("studentId"), header.get("name")) if v)
+    text = " ".join(v for v in (header.get("department"), header.get("studentId"), header.get("name")) if v)
     if not text:
         return ""
     cls = "header top" if background == "lined" else "header"
@@ -82,8 +84,8 @@ def make_pdf(content: str, settings: dict, font: bytes, header: dict | None = No
     letter-spacing: {settings.get('letterSpacing', 0)}pt;
     white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere;
   }}
-  .header {{ text-align: right; font-size: 0.8em; }}
-  .header.top {{ position: absolute; top: 46pt; right: {SIDE}pt; }}
+  .header {{ position: fixed; right: {SIDE}pt; font-size: 0.8em; }}  /* fixed -> 장마다 반복됨 */
+  .header.top {{ top: 46pt; }}
   .imath {{ display: inline-block; height: 0; vertical-align: top; position: relative; white-space: nowrap; }}
   .dmath {{ display: flex; align-items: center; justify-content: center; white-space: normal; break-inside: avoid; }}
   .dmath .katex-display {{ margin: 0; }}
@@ -115,7 +117,13 @@ def make_pdf(content: str, settings: dict, font: bytes, header: dict | None = No
       document.querySelectorAll('.dmath').forEach(el => {{
         el.style.height = Math.ceil(el.getBoundingClientRect().height / L) * L + 'px';
       }});
-      doc.style.paddingTop = (TOP + L - GAP - base) + 'px';
+      let start = TOP + L - GAP - base;
+      const header = document.querySelector('.header:not(.top)');
+      if (header) {{  // 모눈 · 무지는 맨 윗줄을 머리글 자리로
+        header.style.top = start + 'px';
+        start += L;
+      }}
+      doc.style.paddingTop = start + 'px';
     }}"""
 
     with sync_playwright() as p:

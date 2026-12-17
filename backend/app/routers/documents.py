@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from app.auth import get_current_user
 from app.errors import ApiError
+from app.routers.folders import get_my_folder
 from app.supabase_client import supabase
 
 router = APIRouter()
@@ -27,6 +28,14 @@ class DocumentBody(BaseModel):
     settings: Settings = Settings()
 
 
+class NewDocumentBody(DocumentBody):
+    folderId: int | None = None  # 폴더 안에서 새 문서 만들 때만
+
+
+class MoveBody(BaseModel):
+    folderId: int | None  # null이면 폴더에서 빼기
+
+
 def get_my_document(document_id: int, user_id: str) -> dict:
     # 문서 하나 찾고 -> 없으면 404, 남의 거면 403
     result = supabase.table("documents").select("*").eq("id", document_id).execute()
@@ -40,7 +49,9 @@ def get_my_document(document_id: int, user_id: str) -> dict:
 
 # 6. 문서 저장
 @router.post("/documents", status_code=201)
-def create_document(body: DocumentBody, user_id: str = Depends(get_current_user)):
+def create_document(body: NewDocumentBody, user_id: str = Depends(get_current_user)):
+    if body.folderId is not None:
+        get_my_folder(body.folderId, user_id)
     result = (
         supabase.table("documents")
         .insert({
@@ -48,6 +59,7 @@ def create_document(body: DocumentBody, user_id: str = Depends(get_current_user)
             "title": body.title,
             "content": body.content,
             "settings": body.settings.model_dump(),  # Settings -> dict로 바꿔서 jsonb에 저장
+            "folder_id": body.folderId,
         })
         .execute()
     )
@@ -59,13 +71,13 @@ def create_document(body: DocumentBody, user_id: str = Depends(get_current_user)
 def list_documents(user_id: str = Depends(get_current_user)):
     result = (
         supabase.table("documents")
-        .select("id, title, updated_at")
+        .select("id, title, folder_id, updated_at")
         .eq("user_id", user_id)
         .order("updated_at", desc=True)
         .execute()
     )
     return [
-        {"documentId": d["id"], "title": d["title"], "updatedAt": d["updated_at"]}
+        {"documentId": d["id"], "title": d["title"], "folderId": d["folder_id"], "updatedAt": d["updated_at"]}
         for d in result.data
     ]
 
@@ -94,6 +106,16 @@ def update_document(document_id: int, body: DocumentBody, user_id: str = Depends
         "updated_at": datetime.now(timezone.utc).isoformat(),  # 수정 시각 직접 바꿔줘야 함
     }).eq("id", document_id).execute()
     return {"documentId": document_id}
+
+
+# 9-1. 문서를 폴더에 넣기 · 빼기
+@router.put("/documents/{document_id}/folder")
+def move_document(document_id: int, body: MoveBody, user_id: str = Depends(get_current_user)):
+    get_my_document(document_id, user_id)
+    if body.folderId is not None:
+        get_my_folder(body.folderId, user_id)
+    supabase.table("documents").update({"folder_id": body.folderId}).eq("id", document_id).execute()
+    return {"documentId": document_id, "folderId": body.folderId}
 
 
 # 10. 문서 삭제 -> 204 (응답 본문 없음)

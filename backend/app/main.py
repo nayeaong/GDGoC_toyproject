@@ -3,7 +3,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.errors import ApiError, api_error_handler, validation_error_handler
-from app.routers import documents, font_jobs, fonts, pdf, samples, users
+from app.routers import documents, folders, font_jobs, fonts, pdf, samples, users
 
 app = FastAPI(title="손글씨 변환 서비스 API")
 
@@ -24,6 +24,7 @@ app.include_router(samples.router, prefix="/api/v1")  # -> /api/v1/samples
 app.include_router(font_jobs.router, prefix="/api/v1")  # -> /api/v1/font-jobs
 app.include_router(fonts.router, prefix="/api/v1")  # -> /api/v1/fonts
 app.include_router(documents.router, prefix="/api/v1")  # -> /api/v1/documents
+app.include_router(folders.router, prefix="/api/v1")  # -> /api/v1/folders
 app.include_router(pdf.router, prefix="/api/v1")  # -> /api/v1/pdf
 
 
