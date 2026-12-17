@@ -1,269 +1,123 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type PointerEvent } from 'react'
+import { useEffect, useState, type ChangeEvent, type DragEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, charOf, type BadCell, type SampleSource } from '../api'
-import { AppBar, Toolbar, ToolDivider } from '../components/AppBar'
-import {
-  BackIcon,
-  CameraIcon,
-  EraserIcon,
-  PenIcon,
-  StrokeIcon,
-  TrashIcon,
-  UndoIcon,
-  UploadIcon,
-} from '../components/icons'
+import { api, charOf, type BadCell } from '../api'
+import { AppBar, BackButton } from '../components/AppBar'
+import { useSoonToast } from '../components/SoonToast'
 import { askNotificationPermission, isRunning, minutesLeft, statusText, useFontJob } from '../fontJob'
+import { PAGE_MM, TEMPLATE_CELLS } from '../templateCells'
 import template from '../assets/template.png'
 import templatePdf from '../assets/template.pdf?url'
 import iconLoading from '../assets/icon-loading.svg'
 import iconCheck from '../assets/icon-check.svg'
 import iconError from '../assets/icon-error.svg'
+import iconDownload from '../assets/icon-download.svg'
+import iconAlertDark from '../assets/icon-alert-dark.svg'
+import iconCancel from '../assets/icon-cancel.svg'
 import './pages.css'
 
 /*
- * Figma: handwrite_input → handwrite_preview → handwrite_process → handwrite_complete(성공/에러)
- * 양식: backend/template/template.png (A4 1장, 64칸, 네 모서리 마커). 백엔드가 마커로 펴서 칸을 자른다.
- * 방법 1) 화면의 양식 위에 펜으로 직접 쓰기   (source: pen) → 양식 + 손글씨를 합친 PNG 1장
- * 방법 2) 종이에 쓴 양식 사진 1장 올리기/촬영  (source: upload | camera)
- * AI 가 알아보기 어려운 칸이 있으면 NEEDS_REWRITE → 그 칸만 다시 써서 보낸다.
+ * 손글씨 등록 — Figma 12/16: handwrite · handwrite_upload · handwrite_re · handwrite_error · handwrite_totalerror
+ * 1) 입력 양식 PDF 받기 → 2) 패드 필기 앱에서 쓰기 (종이에 써서 스캔도 OK) → 3) 파일 1개 올리기
+ *    - pdf(첫 장만) · png · jpg, 10MB 이하. 백엔드가 네 모서리 무늬 마커로 펴서 60칸을 자른다
+ * NEEDS_REWRITE → 팝업으로 불량 글자 안내 → "다시 작성하기" 면 같은 화면에 "다시 작성할 글자" 띠가 붙고
+ *    그 칸만 다시 쓴 양식 1개를 올림 → POST /font-jobs/{id}/rewrite {sampleId} (다시 쓰기는 최대 1번)
+ * 에러는 서버 message 그대로 팝업에
  */
 
-// 양식 원본 크기 (2481 x 3509 = A4 300dpi). 캔버스도 같은 크기로 그린다
-const W = 2481
-const H = 3509
-// 다시 쓰기 칸: 백엔드가 자르는 크기 (18 x 20mm @ 12px/mm)
-const CELL_W = 216
-const CELL_H = 240
 const MAX_BYTES = 10 * 1024 * 1024
-const WIDTHS = [6, 10, 17]
-const WIDTH_LABELS = ['얇게', '보통', '굵게']
-const SHEET = 'sheet'
+const ACCEPT = 'application/pdf,image/png,image/jpeg'
+const TYPES = ['application/pdf', 'image/png', 'image/jpeg']
 
-type Tool = 'pen' | 'eraser'
-type Phase = 'input' | 'preview' | 'processing' | 'rewrite' | 'done' | 'error'
-interface Point { x: number; y: number }
-interface Stroke { tool: Tool; width: number; points: Point[] }
+type Phase = 'input' | 'processing' | 'done' | 'error'
 
-function drawStrokes(ctx: CanvasRenderingContext2D, list: Stroke[]) {
-  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
-  for (const s of list) {
-    ctx.globalCompositeOperation = s.tool === 'eraser' ? 'destination-out' : 'source-over'
-    ctx.strokeStyle = '#000'
-    ctx.lineWidth = s.tool === 'eraser' ? s.width * 4 : s.width
-    ctx.lineCap = 'round'
-    ctx.lineJoin = 'round'
-    ctx.beginPath()
-    s.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)))
-    if (s.points.length === 1) ctx.lineTo(s.points[0].x + 0.1, s.points[0].y)
-    ctx.stroke()
-  }
-  ctx.globalCompositeOperation = 'source-over'
+/** 고른 파일 검사. 문제 있으면 이유 문구 */
+function checkFile(file: File) {
+  if (!TYPES.includes(file.type)) return 'pdf, png, jpg 파일만 올릴 수 있어요'
+  if (file.size > MAX_BYTES) return '10MB 이하 파일만 올릴 수 있어요'
+  return null
 }
 
-async function loadImage(src: string) {
-  const img = new Image()
-  img.src = src
-  await img.decode()
-  return img
-}
+const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : '올리지 못했어요. 다시 시도해 주세요.')
 
-function toBlob(canvas: HTMLCanvasElement, type = 'image/png', quality?: number) {
-  return new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('이미지를 만들지 못했어요'))), type, quality),
+/** 양식 그림 (다시 쓰기 중이면 다시 쓸 칸을 노랗게 표시) */
+function TemplateView({ cells }: { cells: BadCell[] }) {
+  const [pw, ph] = PAGE_MM
+  return (
+    <div className="register__template">
+      <img src={template} alt="손글씨 입력 양식 (60칸)" draggable={false} />
+      {cells.map((c) => {
+        const box = TEMPLATE_CELLS[c.codepoint]
+        if (!box) return null
+        const [x, y, w, h] = box
+        return (
+          <span
+            key={c.codepoint}
+            className="register__mark"
+            style={{ left: `${(x / pw) * 100}%`, top: `${(y / ph) * 100}%`, width: `${(w / pw) * 100}%`, height: `${(h / ph) * 100}%` }}
+            aria-hidden="true"
+          />
+        )
+      })}
+    </div>
   )
-}
-
-/** 흰 바탕 + (배경 이미지) + 손글씨 */
-async function compose(width: number, height: number, strokes: Stroke[], background?: string) {
-  const out = document.createElement('canvas')
-  out.width = width
-  out.height = height
-  const ctx = out.getContext('2d')!
-  ctx.fillStyle = '#fff'
-  ctx.fillRect(0, 0, width, height)
-  if (background) ctx.drawImage(await loadImage(background), 0, 0, width, height)
-  // 지우개가 양식까지 지우지 않도록 손글씨는 별도 레이어에 그려서 얹는다
-  const layer = document.createElement('canvas')
-  layer.width = width
-  layer.height = height
-  drawStrokes(layer.getContext('2d')!, strokes)
-  ctx.drawImage(layer, 0, 0)
-  return out
 }
 
 export default function Register() {
   const navigate = useNavigate()
-  const canvases = useRef(new Map<string, HTMLCanvasElement>())
-  const strokes = useRef(new Map<string, Stroke[]>())
-  const history = useRef<string[]>([]) // 획을 그린 캔버스 순서 (되돌리기용)
-  const current = useRef<{ key: string; stroke: Stroke } | null>(null)
-
-  const [tool, setTool] = useState<Tool>('pen')
-  const [width, setWidth] = useState(WIDTHS[1])
-  const [strokeCount, setStrokeCount] = useState(0)
-  const [photo, setPhoto] = useState<{ file: File; url: string; source: SampleSource } | null>(null)
   const { job, start, clear } = useFontJob()
-  // 이미 진행 중인 작업이 있으면 바로 대기 화면 / 다시 쓰기 화면
-  const [phase, setPhase] = useState<Phase>(() =>
-    job?.status === 'NEEDS_REWRITE' ? 'rewrite' : isRunning(job) ? 'processing' : 'input',
-  )
-  const [preview, setPreview] = useState<string | null>(null)
+  const soon = useSoonToast()
+  const needsRewrite = job?.status === 'NEEDS_REWRITE'
+  // 이미 진행 중인 작업이 있으면 바로 대기 화면
+  const [phase, setPhase] = useState<Phase>(() => (isRunning(job) ? 'processing' : 'input'))
+  // 불량 글자 팝업 (다시 쓰기 작업이 들어오면 처음에 한 번 띄움)
+  const [badPopup, setBadPopup] = useState(needsRewrite)
+  const [file, setFile] = useState<File | null>(null)
+  const [fileError, setFileError] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
-  const [sending, setSending] = useState(false)
+  const [dragging, setDragging] = useState(false)
 
-  const badCells: BadCell[] = job?.status === 'NEEDS_REWRITE' ? job.badCells ?? [] : []
+  const badCells: BadCell[] = needsRewrite ? job?.badCells ?? [] : []
+  const chars = badCells.map(charOf)
+  // 다시 쓰기로 만든 작업이 또 불량이면 더는 다시 쓰기 불가
+  const rewriteUsed = needsRewrite && !!job?.rewritten
 
-  // ---------- 그리기 (양식 1장 + 다시 쓰기 칸들 공통) ----------
-  const listOf = (key: string) => {
-    if (!strokes.current.has(key)) strokes.current.set(key, [])
-    return strokes.current.get(key)!
+  // ---------- 다 쓴 양식 고르기 (클릭 · 끌어다 놓기) ----------
+  const pick = (f: File | undefined) => {
+    if (!f) return
+    const problem = checkFile(f)
+    setFileError(problem)
+    setFile(problem ? null : f)
   }
-
-  const redraw = useCallback((key: string) => {
-    const ctx = canvases.current.get(key)?.getContext('2d')
-    if (!ctx) return
-    const cur = current.current
-    const list = strokes.current.get(key) ?? []
-    drawStrokes(ctx, cur && cur.key === key ? [...list, cur.stroke] : list)
-  }, [])
-
-  // 미리보기에서 돌아오면 캔버스가 새로 생기므로 다시 그린다
-  useEffect(() => {
-    if (phase === 'input' || phase === 'rewrite') canvases.current.forEach((_, key) => redraw(key))
-  }, [phase, photo, redraw])
-
-  const bind = (key: string) => (el: HTMLCanvasElement | null) => {
-    if (el) canvases.current.set(key, el)
-    else canvases.current.delete(key)
-  }
-
-  const toPoint = (e: PointerEvent<HTMLCanvasElement>): Point => {
-    const c = e.currentTarget
-    const r = c.getBoundingClientRect()
-    return { x: ((e.clientX - r.left) / r.width) * c.width, y: ((e.clientY - r.top) / r.height) * c.height }
-  }
-
-  const onDown = (key: string) => (e: PointerEvent<HTMLCanvasElement>) => {
-    if (e.pointerType === 'touch' && e.width > 30) return // 손바닥 터치 무시
-    e.currentTarget.setPointerCapture(e.pointerId)
-    current.current = { key, stroke: { tool, width, points: [toPoint(e)] } }
-    redraw(key)
-  }
-  const onMove = (e: PointerEvent<HTMLCanvasElement>) => {
-    const cur = current.current
-    if (!cur) return
-    cur.stroke.points.push(toPoint(e))
-    redraw(cur.key)
-  }
-  const onUp = () => {
-    const cur = current.current
-    if (!cur) return
-    listOf(cur.key).push(cur.stroke)
-    history.current.push(cur.key)
-    current.current = null
-    setStrokeCount(history.current.length)
-  }
-
-  const canvasProps = (key: string) => ({
-    ref: bind(key),
-    onPointerDown: onDown(key),
-    onPointerMove: onMove,
-    onPointerUp: onUp,
-    onPointerCancel: onUp,
-  })
-
-  const undo = () => {
-    const key = history.current.pop()
-    if (key === undefined) return
-    listOf(key).pop()
-    setStrokeCount(history.current.length)
-    redraw(key)
-  }
-  const clearKeys = (keys: string[]) => {
-    for (const k of keys) strokes.current.set(k, [])
-    history.current = history.current.filter((k) => !keys.includes(k))
-    setStrokeCount(history.current.length)
-    keys.forEach(redraw)
-  }
-  const clearAll = () => {
-    if (!confirm('양식에 쓴 글씨를 모두 지울까요?')) return
-    clearKeys([SHEET])
-  }
-
-  // ---------- 사진 올리기 (양식 1장) ----------
-  const onPhoto = (source: SampleSource) => (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
+  const onPick = (e: ChangeEvent<HTMLInputElement>) => {
+    pick(e.target.files?.[0])
     e.target.value = ''
-    if (!file) return
-    if (file.size > MAX_BYTES) {
-      alert('사진은 10MB 이하만 올릴 수 있어요')
-      return
-    }
-    setPhoto({ file, url: URL.createObjectURL(file), source })
   }
-  useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url) }, [photo])
-
-  // ---------- 양식 + 손글씨 → 올릴 파일 ----------
-  const buildUpload = async (): Promise<Blob> => {
-    if (photo) return photo.file
-    const page = await compose(W, H, listOf(SHEET), template)
-    const png = await toBlob(page)
-    // 10MB 넘으면 JPEG 로 줄여서 보냄
-    return png.size <= MAX_BYTES ? png : toBlob(page, 'image/jpeg', 0.9)
+  const onDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    setDragging(false)
+    pick(e.dataTransfer.files?.[0])
   }
 
-  const showPreview = async () => {
-    const url = photo ? photo.url : URL.createObjectURL(await toBlob(await compose(W, H, listOf(SHEET), template)))
-    setPreview(url)
-    setPhase('preview')
-  }
-  // 직접 만든 미리보기 URL 만 정리 (사진 URL 은 photo 쪽에서 정리)
-  useEffect(() => () => { if (preview && preview !== photo?.url) URL.revokeObjectURL(preview) }, [preview, photo])
-
-  // ---------- 제출 → 폰트 생성 요청 (상태 조회는 FontJobProvider 가 계속 함) ----------
+  // ---------- 학습 시작하기 → 처음 등록 or 불량 칸만 다시 쓴 양식 ----------
   const submit = async () => {
-    if (!photo && listOf(SHEET).length === 0) {
-      alert('양식에 글씨를 쓰거나 사진을 올려 주세요')
-      return
-    }
+    if (!file) return
     askNotificationPermission() // 10~30분 뒤 완료 알림용
     setPhase('processing')
     try {
-      const file = await buildUpload()
-      const { sampleId } = await api.uploadSample(file, photo ? photo.source : 'pen')
-      // 여기서 사진을 펴고 칸을 자름 → 마커를 못 찾으면 400 (메시지에 이유)
-      const res = await api.createFontJob(sampleId)
-      start(res.jobId)
+      const { sampleId } = await api.uploadSample(file, 'upload')
+      if (needsRewrite && job && !rewriteUsed) {
+        // 실패해도 원래 작업은 그대로라 다시 올리면 됨
+        const res = await api.rewriteCells(job.jobId, sampleId)
+        start(res.jobId, { rewritten: true })
+      } else {
+        // 여기서 양식을 펴고 칸을 자름 → 마커를 못 찾으면 400 (메시지에 이유)
+        const res = await api.createFontJob(sampleId)
+        start(res.jobId)
+      }
+      setFile(null)
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : null)
+      setErrorMsg(errorText(e))
       setPhase('error')
-    }
-  }
-
-  // ---------- 불량 칸만 다시 보내기 ----------
-  const submitRewrite = async () => {
-    if (!job) return
-    const missing = badCells.filter((c) => listOf(c.codepoint).length === 0)
-    if (missing.length) {
-      alert(`아직 안 쓴 칸이 있어요: ${missing.map(charOf).join(', ')}`)
-      return
-    }
-    setSending(true)
-    try {
-      const cells = await Promise.all(
-        badCells.map(async (c) => ({
-          codepoint: c.codepoint,
-          image: await toBlob(await compose(CELL_W, CELL_H, listOf(c.codepoint))),
-        })),
-      )
-      const res = await api.rewriteCells(job.jobId, cells)
-      clearKeys(badCells.map((c) => c.codepoint))
-      start(res.jobId)
-      setPhase('processing')
-    } catch (e) {
-      alert(e instanceof Error ? e.message : '보내지 못했어요. 다시 시도해 주세요.')
-    } finally {
-      setSending(false)
     }
   }
 
@@ -272,7 +126,10 @@ export default function Register() {
     if (phase !== 'processing') return
     if (status === 'DONE') setPhase('done')
     else if (status === 'FAILED') setPhase('error')
-    else if (status === 'NEEDS_REWRITE') setPhase('rewrite')
+    else if (status === 'NEEDS_REWRITE') {
+      setPhase('input')
+      setBadPopup(true)
+    }
   }, [phase, status])
 
   useEffect(() => {
@@ -284,135 +141,106 @@ export default function Register() {
     return () => clearTimeout(t)
   }, [phase, navigate, clear])
 
-  const backToInput = () => {
-    clear()
+  /** 에러 팝업 닫기: 다시 쓰기 중이면 그 화면으로, 아니면 처음부터 */
+  const closeError = () => {
+    if (!needsRewrite) clear()
     setErrorMsg(null)
     setPhase('input')
   }
+  const restart = () => {
+    clear()
+    setBadPopup(false)
+    setFile(null)
+  }
 
-  const busy = phase === 'processing' || phase === 'done' || phase === 'error'
   const waitingText = job ? statusText(job) : null
 
   return (
-    <div className="screen">
+    <div className="screen register">
       <AppBar
-        title={phase === 'rewrite' ? '글자 다시 쓰기' : '내 손글씨 등록하기'}
-        left={
-          !busy && (
-            <button
-              className="btn btn--light btn--icon"
-              onClick={() => (phase === 'preview' ? setPhase('input') : navigate('/library'))}
-              aria-label={phase === 'preview' ? '다시 쓰기' : '라이브러리로'}
-            >
-              <BackIcon />
-            </button>
-          )
-        }
-        right={
-          phase === 'rewrite' ? (
-            <button className="btn btn--accent" onClick={submitRewrite} disabled={sending}>
-              {sending ? '보내는 중…' : '다시 보내기'}
-            </button>
-          ) : (
-            <>
-              {phase === 'input' && (
-                <button className="btn btn--light" onClick={showPreview}>미리보기</button>
-              )}
-              <button className="btn btn--accent" onClick={submit} disabled={busy}>작성 완료</button>
-            </>
-          )
-        }
+        tall
+        title="내 손글씨 등록하기"
+        left={phase === 'input' && <BackButton label="내 문서함으로 돌아가기" onClick={() => navigate('/library')} />}
       />
 
-      {(phase === 'input' && !photo) || phase === 'rewrite' ? (
-        <Toolbar label="펜 도구" short>
-          <button className="tool-btn tool-btn--icon" aria-pressed={tool === 'pen'} onClick={() => setTool('pen')} title="펜" aria-label="펜">
-            <PenIcon />
-          </button>
-          <button className="tool-btn tool-btn--icon" aria-pressed={tool === 'eraser'} onClick={() => setTool('eraser')} title="지우개" aria-label="지우개">
-            <EraserIcon />
-          </button>
-          <ToolDivider />
-          {WIDTHS.map((w, i) => (
-            <button key={w} className="tool-btn tool-btn--icon" aria-pressed={width === w} onClick={() => setWidth(w)} title={WIDTH_LABELS[i]} aria-label={WIDTH_LABELS[i]}>
-              <StrokeIcon size={w / 3} />
-            </button>
-          ))}
-          <ToolDivider />
-          <button className="tool-btn tool-btn--icon" onClick={undo} disabled={strokeCount === 0} title="되돌리기" aria-label="되돌리기">
-            <UndoIcon />
-          </button>
-          {phase === 'input' && (
-            <>
-              <button className="tool-btn tool-btn--icon" onClick={clearAll} disabled={strokeCount === 0} title="모두 지우기" aria-label="모두 지우기">
-                <TrashIcon />
-              </button>
-              <ToolDivider />
-              <label className="tool-btn tool-btn--icon" title="양식 사진 올리기" aria-label="양식 사진 올리기">
-                <UploadIcon />
-                <input type="file" accept="image/png,image/jpeg" hidden onChange={onPhoto('upload')} />
-              </label>
-              <label className="tool-btn tool-btn--icon" title="양식 촬영하기" aria-label="양식 촬영하기">
-                <CameraIcon />
-                <input type="file" accept="image/png,image/jpeg" capture="environment" hidden onChange={onPhoto('camera')} />
-              </label>
-              {/* 종이에 쓰고 사진으로 올릴 사람을 위한 인쇄용 양식 (backend/template/template.pdf) */}
-              <a className="tool-btn tool-btn--text" href={templatePdf} download="슥삭_손글씨_양식.pdf" title="종이에 쓰고 사진으로 올릴 때">
-                인쇄용 양식
-              </a>
-            </>
-          )}
-        </Toolbar>
-      ) : null}
-
       <main className="register__body">
-        {phase === 'rewrite' ? (
-          <section className="rewrite" aria-label="다시 쓸 글자">
-            <p className="rewrite__desc">
-              알아보기 어려운 글자 {badCells.length}개만 다시 써 주세요. 칸을 가득 채워 크게 쓰면 좋아요.
-            </p>
-            <div className="rewrite__grid">
-              {badCells.map((c) => (
-                <figure key={c.codepoint} className="rewrite__cell">
-                  <figcaption>
-                    <span className="rewrite__char">{charOf(c)}</span>
-                    <button
-                      className="rewrite__clear"
-                      onClick={() => clearKeys([c.codepoint])}
-                      aria-label={`${charOf(c)} 지우기`}
-                    >
-                      지우기
+        <div className="register__layout">
+          <section className="register__card register__card--sheet" aria-label="손글씨 입력 양식">
+            <TemplateView cells={badCells} />
+          </section>
+
+          <div className="register__side">
+            <section className="register__card">
+              <h2 className="register__card-title">내 손글씨 학습 시트 등록</h2>
+              <p className="register__lead">필체 변환을 위해 입력 양식(PDF)를 다운로드 해 주세요.</p>
+              <p className="register__sub">(최초 1회만 등록하면 모든 과제에 사용할 수 있어요!)</p>
+              <a className="btn btn--yellow register__download" href={templatePdf} download="슥삭_손글씨_입력양식.pdf">
+                <img src={iconDownload} width={24} height={24} alt="" />
+                손글씨 입력 양식 다운로드
+              </a>
+            </section>
+
+            {needsRewrite && (
+              <p className="register__redo" role="status">
+                <img src={iconAlertDark} width={34} height={34} alt="" />
+                <span>다시 작성할 글자</span>
+                <strong>
+                  {chars.map((ch, i) => (
+                    <span key={i}>{ch}</span>
+                  ))}
+                </strong>
+              </p>
+            )}
+
+            <section className="register__card">
+              <h2 className="register__card-title">작성 시 주의사항</h2>
+              <dl className="register__tips">
+                <dt>진한 검은색 펜 사용</dt>
+                <dd>흐린 색 펜은 인식이 어려우니, 진한 펜으로 또박또박 적어주세요.</dd>
+                <dt>테두리 칸 엄수 · 한글만 지원</dt>
+                <dd>가이드 선을 벗어나지 않게 적어주시고, 영어는 아직 지원되지 않으니 주의해 주세요.</dd>
+                <dt>페이지 전체 업로드</dt>
+                <dd>네 모서리 마커가 잘리지 않도록 페이지를 전체를 업로드해 주세요.</dd>
+              </dl>
+            </section>
+
+            <section className="register__card">
+              <h2 className="register__card-title">학습 시트 업로드</h2>
+              <div
+                className={`register__drop ${dragging ? 'is-dragging' : ''}`}
+                onDragOver={(e) => {
+                  e.preventDefault()
+                  setDragging(true)
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={onDrop}
+              >
+                {file ? (
+                  <>
+                    <p className="register__file">
+                      <span>{file.name}</span>
+                      <button type="button" onClick={() => setFile(null)} aria-label="고른 파일 빼기">
+                        <img src={iconCancel} width={17} height={17} alt="" />
+                      </button>
+                    </p>
+                    <button type="button" className="btn btn--yellow register__small-btn" onClick={submit}>
+                      학습 시작하기
                     </button>
-                  </figcaption>
-                  <div className="rewrite__box">
-                    <span className="rewrite__guide" aria-hidden="true">{charOf(c)}</span>
-                    <canvas width={CELL_W} height={CELL_H} className="register__canvas" {...canvasProps(c.codepoint)} />
-                  </div>
-                  {c.reason && <p className="rewrite__reason">{c.reason}</p>}
-                </figure>
-              ))}
-            </div>
-          </section>
-        ) : phase !== 'input' ? (
-          preview && (
-            <div className="register__pages">
-              <img className="register__page register__page--single" src={preview} alt="올릴 양식 미리보기" />
-            </div>
-          )
-        ) : photo ? (
-          <div className="register__photo">
-            <div className="register__pages">
-              <img className="register__page register__page--single" src={photo.url} alt="올린 양식 사진" />
-            </div>
-            <p>네 모서리의 검은 표시가 모두 보여야 칸을 정확히 자를 수 있어요.</p>
-            <button className="btn btn--light" onClick={() => setPhoto(null)}>사진 지우고 직접 쓰기</button>
+                  </>
+                ) : (
+                  <>
+                    <p className="register__drop-text">작성한 학습 시트 파일을 이곳에 끌어다 놓거나 클릭해 업로드하세요</p>
+                    <label className="btn btn--light register__small-btn">
+                      파일 업로드
+                      <input type="file" accept={ACCEPT} hidden onChange={onPick} />
+                    </label>
+                  </>
+                )}
+                {fileError && <p className="register__file-error" role="alert">{fileError}</p>}
+              </div>
+            </section>
           </div>
-        ) : (
-          <section className="register__sheet" aria-label="손글씨 입력 양식">
-            <img src={template} alt="손글씨 폰트 만들기 양식 (64칸)" draggable={false} />
-            <canvas width={W} height={H} className="register__canvas" {...canvasProps(SHEET)} />
-          </section>
-        )}
+        </div>
       </main>
 
       {phase === 'processing' && (
@@ -427,6 +255,39 @@ export default function Register() {
         </div>
       )}
 
+      {phase === 'input' && badPopup && needsRewrite && (
+        <div className="overlay overlay--dark" role="alertdialog" aria-modal="true" aria-labelledby="bad-title">
+          <img className="overlay__icon" src={iconError} width={90} height={90} alt="" />
+          <div id="bad-title">
+            {rewriteUsed ? (
+              <>
+                <p className="overlay__head">다시 써도 인식이 어려운 글자가 있어요.</p>
+                <p className="overlay__head-sub">다시 쓰기는 한 번만 할 수 있어요. 처음부터 다시 등록하거나 그냥 진행해 주세요.</p>
+              </>
+            ) : (
+              <>
+                <p className="overlay__head">아래 글자 인식에 오류가 있어요.</p>
+                <p className="overlay__head-sub">다시 작성하면 필체 정확도가 올라가고, 그냥 진행하면 인식률이 떨어져요.</p>
+              </>
+            )}
+          </div>
+          <p className="overlay__chars">
+            {chars.map((ch, i) => (
+              <span key={i}>{ch}</span>
+            ))}
+          </p>
+          <div className="overlay__links">
+            {/* 불량 칸을 그대로 두고 진행하는 API 가 아직 없음 → 안내만 */}
+            <button className="overlay__link" onClick={soon.show}>그냥 진행하기</button>
+            {rewriteUsed ? (
+              <button className="overlay__link" onClick={restart}>처음부터 다시 등록하기</button>
+            ) : (
+              <button className="overlay__link" onClick={() => setBadPopup(false)}>다시 작성하기</button>
+            )}
+          </div>
+        </div>
+      )}
+
       {phase === 'done' && (
         <div className="overlay overlay--success" role="status" aria-live="polite">
           <img className="overlay__icon" src={iconCheck} width={90} height={90} alt="" />
@@ -438,14 +299,16 @@ export default function Register() {
         <div className="overlay overlay--dark" role="alert">
           <img className="overlay__icon" src={iconError} width={90} height={90} alt="" />
           <p className="overlay__title">
-            손글씨 등록 중 에러가 발생했어요.
+            {needsRewrite ? '다시 쓴 양식을 읽지 못했어요.' : '손글씨 등록 중 에러가 발생했어요.'}
             <br />
-            처음부터 다시 시도해주세요.
+            {needsRewrite ? '양식을 확인하고 다시 올려주세요.' : '처음부터 다시 시도해주세요.'}
           </p>
           {(errorMsg ?? job?.errorMessage) && <p className="overlay__detail">{errorMsg ?? job?.errorMessage}</p>}
-          <button className="overlay__link" onClick={backToInput}>손글씨 작성으로 돌아가기</button>
+          <button className="overlay__link" onClick={closeError}>손글씨 등록으로 돌아가기</button>
         </div>
       )}
+
+      {soon.toast}
     </div>
   )
 }

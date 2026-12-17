@@ -89,7 +89,8 @@ export interface PdfBody {
   title?: string
   content?: string
   settings?: DocumentSettings
-  header?: { studentId?: string; name?: string }
+  /** department(학과)는 Figma 12/16 에 추가됨 — 백엔드 Header 에 아직 없어서 무시됨 */
+  header?: { department?: string; studentId?: string; name?: string }
 }
 
 export type ErrorCode =
@@ -119,8 +120,8 @@ export interface Api {
   uploadSample(file: Blob, source: SampleSource): Promise<{ sampleId: number }>
   createFontJob(sampleId: number): Promise<{ jobId: number; status: FontJobStatus }>
   getFontJob(jobId: number): Promise<FontJob>
-  /** 불량 칸만 다시 보내기 → 새 작업 */
-  rewriteCells(jobId: number, cells: { codepoint: string; image: Blob }[]): Promise<{ jobId: number; status: FontJobStatus }>
+  /** 불량 칸만 다시 쓴 양식(올린 파일의 sampleId) → 불량 칸만 교체해 새 작업 */
+  rewriteCells(jobId: number, sampleId: number): Promise<{ jobId: number; status: FontJobStatus }>
   /** jobId 없으면 가장 최근 폰트. 아직 없으면 null */
   getFont(jobId?: number | null): Promise<Font | null>
   listDocuments(): Promise<DocumentSummary[]>

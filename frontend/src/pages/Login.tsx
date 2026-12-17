@@ -2,14 +2,16 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { signInWithGoogle, supabase, useSession } from '../auth'
 import { LogoEnglish } from '../components/Logo'
+import { useSoonToast } from '../components/SoonToast'
 import './pages.css'
 
-/** Figma: login — 로고 + Google/이메일 로그인 + 회원가입 링크 */
+/** Figma 12/16 login — 로고 + Google/이메일 로그인 + 회원가입 링크 */
 export default function Login() {
   const navigate = useNavigate()
   const session = useSession()
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  const soon = useSoonToast()
 
   useEffect(() => {
     if (session === 'signedIn') navigate('/library', { replace: true })
@@ -27,8 +29,8 @@ export default function Login() {
     }
   }
 
-  // 백엔드는 구글 로그인만 지원 (이메일은 추후)
-  const emailNotReady = () => setMessage('이메일 로그인은 준비 중이에요. Google로 로그인해 주세요.')
+  // 백엔드는 구글 로그인만 지원 (이메일은 추후) → Figma 12/16 toast
+  const emailNotReady = () => soon.show()
 
   return (
     <main className="center-screen">
@@ -47,6 +49,7 @@ export default function Login() {
           {message && <p className="login__message" role="alert">{message}</p>}
         </div>
       </div>
+      {soon.toast}
     </main>
   )
 }

@@ -40,8 +40,9 @@ export const httpApi: Api = {
   getMe: () => request('/users/me'),
 
   uploadSample(file, source) {
+    // pdf(첫 장만 읽음) · png · jpg
     const form = new FormData()
-    form.append('file', file, file.type === 'image/jpeg' ? 'handwriting.jpg' : 'handwriting.png')
+    form.append('file', file, file instanceof File ? file.name : 'handwriting.png')
     form.append('source', source)
     return request('/samples', { method: 'POST', body: form })
   },
@@ -49,12 +50,8 @@ export const httpApi: Api = {
   createFontJob: (sampleId) => request('/font-jobs', { method: 'POST', body: json({ sampleId }) }),
   getFontJob: (jobId) => request(`/font-jobs/${jobId}`),
 
-  rewriteCells(jobId, cells) {
-    // 파일 이름 = 칸 이름 (U+AC00.png)
-    const form = new FormData()
-    for (const c of cells) form.append('files', c.image, `${c.codepoint}.png`)
-    return request(`/font-jobs/${jobId}/rewrite`, { method: 'POST', body: form })
-  },
+  rewriteCells: (jobId, sampleId) =>
+    request(`/font-jobs/${jobId}/rewrite`, { method: 'POST', body: json({ sampleId }) }),
 
   async getFont(jobId) {
     try {

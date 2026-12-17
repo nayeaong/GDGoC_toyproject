@@ -38,6 +38,60 @@
   right: var(--space-4);
 }
 
+/* Figma 12/16 web 사양: 바 160px, 위 64px 비움, 좌우 80px */
+.app-bar--tall {
+  height: 160px;
+  padding: 64px 80px 0;
+}
+
+.app-bar--tall .app-bar__title {
+  font: 600 30px/1 'Pretendard Variable', Pretendard, sans-serif;
+}
+
+.app-bar--tall .app-bar__left,
+.app-bar--tall .app-bar__right {
+  top: calc(64px + 48px); /* 아래 96px 의 가운데 */
+}
+
+.app-bar--tall .app-bar__left {
+  left: 80px;
+}
+
+.app-bar--tall .app-bar__right {
+  right: 80px;
+}
+
+/* Figma 12/16 "돌아가기" 버튼 */
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 8px 16px;
+  border: 1px solid var(--yellow);
+  border-radius: var(--radius);
+  background: #fff;
+  font: 500 20px/1 'Pretendard Variable', Pretendard, sans-serif;
+  color: var(--yellow);
+  white-space: nowrap;
+}
+
+/* Figma 12/16 toast: 아직 없는 기능 안내 */
+.soon-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 48px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+  padding: 14px 48px;
+  border-radius: var(--radius);
+  background: rgba(154, 154, 154, 0.8);
+  font: 400 20px/1.2 'Pretendard Variable', Pretendard, sans-serif;
+  color: #fff;
+  text-align: center;
+  z-index: 30;
+}
+
 /* ---------- 도구 바 (흰 바탕, 90px) ---------- */
 .toolbar {
   display: flex;
@@ -77,13 +131,15 @@
   flex-shrink: 0;
 }
 
+/* asset 12/16: dy/dx 같은 토글 — hover 연회색, active 진회색 */
 .tool-btn:hover {
-  background: var(--beige);
+  background: var(--gray-hover);
 }
 
+.tool-btn:active,
 .tool-btn[aria-pressed='true'] {
-  background: var(--yellow);
-  color: #fff;
+  background: var(--gray2);
+  color: var(--gray);
 }
 
 .tool-btn--text {
@@ -119,25 +175,49 @@
   color: var(--gray);
 }
 
-/* Figma: 사진에서 불러오기 — 베이지 바탕 + 노란 테두리/글자 */
-.btn--outline {
+/* asset 12/16: 사진에서 불러오기 · 돌아가기 — 흰 바탕 + 노란 테두리/글자 */
+.btn--outline,
+.back-btn {
   height: 40px;
-  background: var(--beige);
+  background: #fff;
   border: 1px solid var(--yellow);
   color: var(--yellow);
 }
 
-.btn--yellow {
+.btn--outline:hover,
+.back-btn:hover {
+  background: var(--outline-hover);
+}
+
+.btn--outline:active,
+.back-btn:active {
+  background: var(--outline-active);
+  border-color: var(--orange);
+  color: var(--orange);
+}
+
+/* asset 12/16: 내보내기 — 노란 바탕 + 흰 글자 (Medium 20) */
+.btn--yellow,
+.btn--accent {
   background: var(--yellow);
+  border: 1px solid transparent;
   color: #fff;
 }
 
-/* Figma: 작성 완료 — 노란 바탕 + 회색 굵은 글자 */
-.btn--accent {
-  background: var(--yellow);
-  border: 1px solid var(--yellow);
-  color: var(--gray);
-  font-weight: 600;
+.btn--yellow:hover,
+.btn--accent:hover {
+  background: var(--yellow-hover);
+}
+
+.btn--yellow:active,
+.btn--accent:active {
+  background: var(--yellow-active);
+}
+
+.btn:disabled,
+.btn:disabled:hover {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .btn--gray {
@@ -263,6 +343,31 @@
   flex-shrink: 0;
 }
 
+/* Figma 12/16 handwrite_error: 제목 Medium 30 + 설명 Medium 24, 글자 Bold 32, 링크 Regular 20 */
+.overlay__head {
+  margin: 0;
+  font: 500 30px/1.2 'Pretendard Variable', Pretendard, sans-serif;
+}
+
+.overlay__head-sub {
+  margin: 0;
+  font: 500 24px/34px 'Pretendard Variable', Pretendard, sans-serif;
+}
+
+.overlay__chars {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  font: 700 32px/1.2 'Pretendard Variable', Pretendard, sans-serif;
+}
+
+.overlay__links {
+  display: flex;
+  gap: 32px;
+}
+
 .overlay--success {
   color: var(--yellow);
 }
@@ -297,7 +402,7 @@
   gap: var(--space-1);
   padding: var(--space-1) var(--space-2);
   background: var(--beige);
-  color: #000;
+  color: var(--gray);
   font: var(--text-sm);
   text-decoration: none;
   overflow: hidden;

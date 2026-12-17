@@ -15,6 +15,16 @@
   --paper-border: #eeeeee;
   --paper-line: #f4f4f4;
 
+  /* 12/16 asset: 버튼 상태 (default → hover → active), 검정 대신 GRAY */
+  --gray2: #9a9a9a; /* 테두리용 */
+  --beige2: #f5f4f0; /* 바탕용 */
+  --yellow-hover: #e8a11c;
+  --yellow-active: #c18109;
+  --outline-hover: #fff6e4;
+  --outline-active: #ffe6b9;
+  --orange: #ffa600;
+  --gray-hover: #d3d3d3;
+
   /* 간격: 8의 배수 */
   --space-1: 8px;
   --space-2: 16px;
@@ -29,7 +39,7 @@
 
   font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont,
     system-ui, sans-serif;
-  color: #000;
+  color: var(--gray); /* asset: BLACK #000 은 쓰지 않고 GRAY 로 */
   background: #fff;
   -webkit-font-smoothing: antialiased;
 }

@@ -5,9 +5,11 @@ import { signOut } from '../auth'
 import { FontJobBanner, isRunning, useFontJob } from '../fontJob'
 import { TrashIcon } from '../components/icons'
 import { Paper } from '../components/Paper'
+import { useSoonToast } from '../components/SoonToast'
 import iconPlus from '../assets/icon-plus.svg'
 import iconSearch from '../assets/icon-search.svg'
 import iconSetting from '../assets/icon-setting.svg'
+import iconFile from '../assets/icon-file.svg'
 import './pages.css'
 
 type Menu = 'new' | 'settings' | null
@@ -18,7 +20,7 @@ export default function Library() {
   const [docs, setDocs] = useState<DocumentSummary[] | null>(null)
   const [hasFont, setHasFont] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const soon = useSoonToast()
   const [creating, setCreating] = useState(false)
   const [slow, setSlow] = useState(false)
   const [menu, setMenu] = useState<Menu>(null)
@@ -87,7 +89,7 @@ export default function Library() {
   // OCR(사진 → 글자) API 는 아직 없음
   const importPhoto = () => {
     setMenu(null)
-    setNotice('사진에서 불러오기(OCR)는 준비 중이에요.')
+    soon.show()
   }
 
   const remove = async (doc: DocumentSummary) => {
@@ -122,7 +124,9 @@ export default function Library() {
           <ul className="library__nav">
             <li>
               <button className="library__nav-item" aria-current="page">
-                <span className="library__nav-icon" aria-hidden="true" />
+                <span className="library__nav-icon" aria-hidden="true">
+                  <img src={iconFile} alt="" />
+                </span>
                 전체 문서
               </button>
             </li>
@@ -210,11 +214,6 @@ export default function Library() {
 
         <FontJobBanner />
         {error && <p className="library__error" role="alert">{error}</p>}
-        {notice && (
-          <p className="library__hint" role="status">
-            {notice} <button className="library__dismiss" onClick={() => setNotice(null)}>닫기</button>
-          </p>
-        )}
         {creating && <p className="library__hint" role="status">새 문서를 만드는 중…</p>}
         {docs === null && slow && (
           <p className="library__hint" role="status">서버를 깨우는 중이에요. 첫 접속은 최대 1분 걸릴 수 있어요.</p>
@@ -241,6 +240,7 @@ export default function Library() {
           </div>
         )}
       </main>
+      {soon.toast}
     </div>
   )
 }

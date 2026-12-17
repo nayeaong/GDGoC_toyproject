@@ -1,33 +1,70 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, fontUrl, formatKST, type Background, type DocumentDetail, type DocumentSettings, type Font, type FontVersion } from '../api'
-import { AppBar, Toolbar, ToolDivider } from '../components/AppBar'
-import { BackIcon, BackgroundIcon, HandIcon, SlidersIcon } from '../components/icons'
+import { AppBar, BackButton } from '../components/AppBar'
+import { useSoonToast } from '../components/SoonToast'
 import { Paper } from '../components/Paper'
 import { FontJobBanner } from '../fontJob'
+import iconDownload from '../assets/icon-download.svg'
+import iconAlertDark from '../assets/icon-alert-dark.svg'
+import iconSaving from '../assets/icon-saving.svg'
+import iconSaved from '../assets/icon-saved.svg'
+import iconBack from '../assets/icon-back.svg'
+import iconPlusLine from '../assets/icon-plus-line.svg'
+import iconSliders from '../assets/icon-sliders.svg'
+import colorBlackOn from '../assets/color-black-on.svg'
+import colorRed from '../assets/color-red.svg'
+import colorBlue from '../assets/color-blue.svg'
 import './pages.css'
 
-/** 수식 버튼 (Figma editer 툴바 순서). 커서 위치에 $...$ LaTeX 를 넣는다. `|` = 넣은 뒤 커서 위치 */
-const SYMBOL_GROUPS: { label: string; insert: string; title: string }[][] = [
+type Sym = { label: string; insert: string; title: string }
+
+/** Figma 12/16 editor 툴바 순서. 커서 위치에 $...$ (KaTeX) 를 넣는다. `|` = 넣은 뒤 커서 위치 */
+const TOOLBAR_SYMBOLS: Sym[] = [
+  { label: 'x²', insert: '$^{|}$', title: '윗첨자' },
+  { label: 'xₙ', insert: '$_{|}$', title: '아래첨자' },
+  { label: '×', insert: '$\\times$|', title: '곱하기' },
+  { label: '÷', insert: '$\\div$|', title: '나누기' },
+  { label: '±', insert: '$\\pm$|', title: '플러스마이너스' },
+  { label: '≠', insert: '$\\neq$|', title: '같지 않음' },
+  { label: '≤', insert: '$\\leq$|', title: '작거나 같음' },
+  { label: '≥', insert: '$\\geq$|', title: '크거나 같음' },
+  { label: '√', insert: '$\\sqrt{|}$', title: '루트' },
+  { label: 'π', insert: '$\\pi$|', title: '파이' },
+  { label: '→', insert: '$\\rightarrow$|', title: '오른쪽 화살표' },
+  { label: '↔', insert: '$\\leftrightarrow$|', title: '양쪽 화살표' },
+  { label: '←', insert: '$\\leftarrow$|', title: '왼쪽 화살표' },
+  { label: '∞', insert: '$\\infty$|', title: '무한대' },
+  { label: 'θ', insert: '$\\theta$|', title: '세타' },
+  { label: '∫', insert: '$\\int_{|}^{}$', title: '적분' },
+  { label: '∑', insert: '$\\sum_{|}^{}$', title: '시그마' },
+]
+
+/** + 버튼 popover (Figma popover_1 · popover_2), 두 쪽 */
+const MORE_SYMBOLS: Sym[][] = [
   [
     { label: 'a/b', insert: '$\\frac{|}{}$', title: '분수' },
-    { label: 'x²', insert: '$^{|}$', title: '윗첨자' },
-    { label: 'xₙ', insert: '$_{|}$', title: '아래첨자' },
-    { label: '√', insert: '$\\sqrt{|}$', title: '루트' },
-  ],
-  [
+    { label: 'dy/dx', insert: '$\\frac{dy}{dx}$|', title: '미분' },
+    { label: '∂', insert: '$\\partial$|', title: '편미분' },
+    { label: 'lim', insert: '$\\lim_{|}$', title: '극한' },
     { label: 'α', insert: '$\\alpha$|', title: '알파' },
     { label: 'β', insert: '$\\beta$|', title: '베타' },
-    { label: 'θ', insert: '$\\theta$|', title: '세타' },
-    { label: 'π', insert: '$\\pi$|', title: '파이' },
     { label: 'Δ', insert: '$\\Delta$|', title: '델타' },
     { label: 'Ω', insert: '$\\Omega$|', title: '오메가' },
+    { label: '°', insert: '$^\\circ$|', title: '도' },
   ],
   [
-    { label: '∞', insert: '$\\infty$|', title: '무한대' },
-    { label: '∂', insert: '$\\partial$|', title: '편미분' },
-    { label: '∫', insert: '$\\int_{|}^{}$', title: '적분' },
-    { label: 'dy/dx', insert: '$\\frac{dy}{dx}$|', title: '미분' },
+    { label: '‖x‖', insert: '$\\|{|}\\|$', title: '노름' },
+    { label: '·', insert: '$\\cdot$|', title: '점 곱' },
+    { label: '∈', insert: '$\\in$|', title: '원소' },
+    { label: '⊂', insert: '$\\subset$|', title: '부분집합' },
+    { label: '∪', insert: '$\\cup$|', title: '합집합' },
+    { label: '∩', insert: '$\\cap$|', title: '교집합' },
+    { label: '∀', insert: '$\\forall$|', title: '모든' },
+    { label: '∃', insert: '$\\exists$|', title: '존재' },
+    { label: '⇌', insert: '$\\rightleftharpoons$|', title: '가역 반응' },
+    { label: '℃', insert: '$^\\circ\\mathrm{C}$|', title: '섭씨' },
+    { label: '∏', insert: '$\\prod_{|}^{}$', title: '곱 기호' },
   ],
 ]
 
@@ -64,14 +101,16 @@ export default function Editor() {
   const [doc, setDoc] = useState<DocumentDetail | null>(null)
   const [font, setFont] = useState<Font | null>(null)
   const [fontFamily, setFontFamily] = useState<string | null>(null)
-  const [handwriting, setHandwriting] = useState(true)
   const [panelOpen, setPanelOpen] = useState(false)
-  const [exportOpen, setExportOpen] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false) // + 버튼 popover
+  const [morePage, setMorePage] = useState(0)
+  const moreRef = useRef<HTMLDivElement>(null)
+  const [exporting, setExporting] = useState(false) // Figma 12/16 export 화면
   const [unit, setUnit] = useState(1)
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved')
   const [loadError, setLoadError] = useState<string | null>(null)
   const [savedAt, setSavedAt] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const soon = useSoonToast()
 
   // ---------- 불러오기 ----------
   useEffect(() => {
@@ -153,8 +192,22 @@ export default function Editor() {
 
   const onUnit = useCallback((u: number) => setUnit(u), [])
 
+  useEffect(() => {
+    if (!moreOpen) return
+    const close = (e: PointerEvent) => {
+      if (!moreRef.current?.contains(e.target as Node)) setMoreOpen(false)
+    }
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setMoreOpen(false)
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [moreOpen])
+
   // ---------- 글자 아랫선 위치 재기 (백엔드 align 과 같은 방식) ----------
-  const family = handwriting && fontFamily
+  const family = fontFamily
     ? `'${fontFamily}', 'Pretendard Variable', Pretendard, sans-serif`
     : "'Pretendard Variable', Pretendard, sans-serif"
   const probeRef = useRef<HTMLDivElement>(null)
@@ -213,12 +266,44 @@ export default function Editor() {
     height: u(842 - BOTTOM) - top,
   }
 
+  // 에디터와 내보내기 미리보기가 같은 용지·글자 배치를 씀 (미리보기 = PDF)
+  const paper = (
+    <Paper background={s.background} onUnitChange={onUnit}>
+      {/* PDF 는 제목을 안 찍으므로 미리보기에도 안 보임. 글자 아랫선 재는 용도 */}
+      <div ref={probeRef} className="editor__probe" style={fontStyle} aria-hidden="true">
+        <span />
+      </div>
+      <textarea
+        ref={textRef}
+        className="editor__text"
+        style={textStyle}
+        value={doc.content}
+        onChange={(e) => patch({ content: e.target.value })}
+        readOnly={exporting}
+        placeholder="여기에 과제를 작성하세요. 수식은 위 버튼이나 $...$ 로 입력해요."
+        spellCheck={false}
+        aria-label="본문"
+      />
+    </Paper>
+  )
+
+  if (exporting) {
+    return <ExportScreen doc={doc} paper={paper} onBack={() => setExporting(false)} />
+  }
+
+  const symBtn = (b: Sym) => (
+    <button key={b.label} className="sym-btn" onClick={() => insert(b.insert)} title={b.title}>
+      {b.label}
+    </button>
+  )
+
   return (
-    <div className="screen">
+    <div className="screen editor">
       <AppBar
+        tall
         left={
-          <button className="btn btn--light" onClick={() => navigate('/library')} aria-label="라이브러리로">
-            <BackIcon />
+          <button className="editor__back" onClick={() => navigate('/library')} aria-label="내 문서함으로">
+            <img src={iconBack} width={40} height={40} alt="" />
           </button>
         }
         title={
@@ -232,121 +317,150 @@ export default function Editor() {
         }
         right={
           <>
-            <span className="editor__save" aria-live="polite" title={`마지막 저장: ${formatKST(savedAt ?? doc.updatedAt)}`}>
-              {saveState === 'saving' ? '저장 중…' : saveState === 'error' ? '저장 실패' : '저장됨'}
-            </span>
             {/* OCR(사진 → 글자) API 는 아직 없음 */}
-            <button className="btn btn--outline" onClick={() => setNotice('사진에서 불러오기(OCR)는 준비 중이에요.')}>
+            <button className="btn btn--outline" onClick={soon.show}>
               사진에서 불러오기
             </button>
-            <button className="btn btn--yellow" onClick={() => setExportOpen(true)}>내보내기</button>
+            <button className="btn btn--yellow" onClick={() => setExporting(true)}>내보내기</button>
+            {/* Figma editor_2 · editor_3: 저장중(돌아가는 원) / 저장됨(체크) */}
+            {(saveState !== 'saved' || savedAt) && (
+              <span className="editor__save" aria-live="polite" title={`마지막 저장: ${formatKST(savedAt ?? doc.updatedAt)}`}>
+                {saveState === 'error' ? (
+                  <>
+                    <img src={iconAlertDark} width={24} height={24} alt="" />
+                    저장 실패
+                  </>
+                ) : saveState === 'saving' ? (
+                  <>
+                    <img src={iconSaving} width={24} height={24} alt="" className="export__spin" />
+                    저장중
+                  </>
+                ) : (
+                  <>
+                    <img src={iconSaved} width={24} height={24} alt="" />
+                    저장됨
+                  </>
+                )}
+              </span>
+            )}
           </>
         }
       />
 
-      <Toolbar label="수식 도구">
-        {SYMBOL_GROUPS.flat().map((b) => (
-          <button key={b.label} className="tool-btn" onClick={() => insert(b.insert)} title={b.title}>
-            {b.label}
+      <div className="editor__tools" role="toolbar" aria-label="수식 도구">
+        {TOOLBAR_SYMBOLS.map(symBtn)}
+        <div className="editor__more" ref={moreRef}>
+          <button
+            className="square-tool"
+            aria-pressed={moreOpen}
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen((v) => !v)}
+            title="기호 더 보기"
+            aria-label="기호 더 보기"
+          >
+            <img src={iconPlusLine} width={25.2} height={25.2} alt="" />
           </button>
-        ))}
-        <ToolDivider />
+          {moreOpen && (
+            <div className="sym-popover" role="dialog" aria-label="기호 더 보기">
+              <div className="sym-popover__grid">{MORE_SYMBOLS[morePage].map(symBtn)}</div>
+              <div className="sym-popover__dots">
+                {MORE_SYMBOLS.map((_, i) => (
+                  <button
+                    key={i}
+                    className="sym-popover__dot"
+                    aria-current={i === morePage}
+                    aria-label={`${i + 1}쪽`}
+                    onClick={() => setMorePage(i)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* 글자 색: PDF 는 아직 검정만 됨 → 빨강·파랑은 안내만 */}
+        <div className="editor__colors" role="group" aria-label="글자 색">
+          <button className="color-dot" aria-pressed="true" aria-label="검정">
+            <img src={colorBlackOn} width={36} height={36} alt="" />
+          </button>
+          <button className="color-dot" aria-pressed="false" aria-label="빨강" onClick={soon.show}>
+            <img src={colorRed} width={32} height={32} alt="" />
+          </button>
+          <button className="color-dot" aria-pressed="false" aria-label="파랑" onClick={soon.show}>
+            <img src={colorBlue} width={32} height={32} alt="" />
+          </button>
+        </div>
+
         <button
-          className="tool-btn tool-btn--icon"
-          onClick={() => {
-            const i = BACKGROUNDS.findIndex((b) => b.value === s.background)
-            patchSettings({ background: BACKGROUNDS[(i + 1) % BACKGROUNDS.length].value })
-          }}
-          title={`배경: ${BACKGROUNDS.find((b) => b.value === s.background)?.label}`}
-          aria-label="배경 바꾸기"
-        >
-          <BackgroundIcon />
-        </button>
-        <button
-          className="tool-btn tool-btn--icon"
-          aria-pressed={handwriting}
-          onClick={() => setHandwriting((v) => !v)}
-          title="손글씨 ON/OFF"
-          aria-label="손글씨 ON/OFF"
-        >
-          <HandIcon />
-        </button>
-        <button
-          className="tool-btn tool-btn--icon"
+          className="square-tool editor__sliders"
           aria-pressed={panelOpen}
           onClick={() => setPanelOpen((v) => !v)}
           title="글자 설정"
           aria-label="글자 설정"
         >
-          <SlidersIcon />
+          <img src={iconSliders} width={35} height={35} alt="" />
         </button>
-      </Toolbar>
+      </div>
 
       <FontJobBanner />
-      {notice && (
-        <p className="editor__notice" role="status">
-          {notice} <button onClick={() => setNotice(null)}>닫기</button>
-        </p>
-      )}
 
       <div className="editor__workspace">
-        {/* Figma editer_2: 왼쪽 조절 패널 (글씨 크기 · 자간 넓이 · 행간 넓이) */}
+        <main className="editor__body">
+          <div className="editor__paper">{paper}</div>
+        </main>
+
+        {/* Figma sidepanner: 오른쪽 382px 베이지 패널 */}
         {panelOpen && (
           <aside className="editor__panel" aria-label="글자 설정">
-            <Range label="글씨 크기" value={s.fontSize} min={10} max={28} step={1} unit="pt" onChange={(v) => patchSettings({ fontSize: v })} />
-            <Range label="자간 넓이" value={s.letterSpacing} min={-2} max={6} step={0.5} unit="px" onChange={(v) => patchSettings({ letterSpacing: v })} />
-            <Range label="행간 넓이" value={s.lineHeight} min={1} max={3} step={0.1} onChange={(v) => patchSettings({ lineHeight: v })} />
-            <label className="editor__field">
-              <span>글씨체 버전</span>
-              <select
-                value={s.version}
-                onChange={(e) => patchSettings({ version: e.target.value as FontVersion })}
-              >
-                {(['v1', 'v2', 'v3'] as const).map((v) => (
-                  <option key={v} value={v}>
-                    {v}
-                    {versionNote(font?.versions.find((x) => x.version === v)?.status)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="editor__bg">
-              <span>배경</span>
-              <div>
+            <section className="editor__section">
+              <h2 className="editor__section-title">텍스트</h2>
+              <Range label="글씨 크기" value={s.fontSize} min={10} max={28} step={1} format={(v) => `${v}pt`} onChange={(v) => patchSettings({ fontSize: v })} />
+              <Range label="자간 넓이" value={s.letterSpacing} min={-2} max={6} step={0.5} format={(v) => v.toFixed(1)} onChange={(v) => patchSettings({ letterSpacing: v })} />
+              <Range label="행간 넓이" value={s.lineHeight} min={1} max={3} step={0.1} format={() => `${L}px`} onChange={(v) => patchSettings({ lineHeight: v })} />
+            </section>
+
+            <section className="editor__section">
+              <h2 className="editor__section-title">배경</h2>
+              <div className="editor__choices">
                 {BACKGROUNDS.map((b) => (
-                  <button key={b.value} className="btn btn--light" aria-pressed={s.background === b.value} onClick={() => patchSettings({ background: b.value })}>
+                  <button
+                    key={b.value}
+                    className={`btn ${s.background === b.value ? 'btn--yellow' : 'btn--outline'}`}
+                    aria-pressed={s.background === b.value}
+                    onClick={() => patchSettings({ background: b.value })}
+                  >
                     {b.label}
                   </button>
                 ))}
               </div>
-            </div>
-            {!fontFamily && <p className="editor__hint">손글씨 폰트를 불러오지 못해 기본 글꼴로 보여요.</p>}
+            </section>
+
+            {/* 디자인엔 없지만 서버가 폰트 버전(v1~v3)을 따로 만들어서 남겨 둠 */}
+            <section className="editor__section">
+              <h2 className="editor__section-title">글씨체 버전</h2>
+              <div className="editor__choices">
+                {(['v1', 'v2', 'v3'] as const).map((v) => {
+                  const note = versionNote(font?.versions.find((x) => x.version === v)?.status)
+                  return (
+                    <button
+                      key={v}
+                      className={`btn ${s.version === v ? 'btn--yellow' : 'btn--outline'}`}
+                      aria-pressed={s.version === v}
+                      title={note ? note.trim() : undefined}
+                      onClick={() => patchSettings({ version: v as FontVersion })}
+                    >
+                      {v}
+                    </button>
+                  )
+                })}
+              </div>
+              {!fontFamily && <p className="editor__hint">손글씨 폰트를 불러오지 못해 기본 글꼴로 보여요.</p>}
+            </section>
           </aside>
         )}
-
-        <main className="editor__body">
-          <div className="editor__paper">
-            <Paper background={s.background} onUnitChange={onUnit}>
-              {/* PDF 는 제목을 안 찍으므로 미리보기에도 안 보임. 글자 아랫선 재는 용도 */}
-              <div ref={probeRef} className="editor__probe" style={fontStyle} aria-hidden="true">
-                <span />
-              </div>
-              <textarea
-                ref={textRef}
-                className="editor__text"
-                style={textStyle}
-                value={doc.content}
-                onChange={(e) => patch({ content: e.target.value })}
-                placeholder="여기에 과제를 작성하세요. 수식은 위 버튼이나 $...$ 로 입력해요."
-                spellCheck={false}
-                aria-label="본문"
-              />
-            </Paper>
-          </div>
-        </main>
       </div>
 
-      {exportOpen && <ExportDialog doc={doc} onClose={() => setExportOpen(false)} />}
+      {soon.toast}
     </div>
   )
 }
@@ -357,21 +471,21 @@ function versionNote(status?: string) {
   return ' (생성 중)'
 }
 
-/** Figma: 노란 채움 + 회색 선 + 노란 점 슬라이더 */
+/** Figma sidepanner: 노란 채움 + 회색 선 + 노란 점 슬라이더 (253px) */
 function Range(props: {
   label: string
   value: number
   min: number
   max: number
   step: number
-  unit?: string
+  format: (v: number) => string
   onChange: (v: number) => void
 }) {
   const fill = ((props.value - props.min) / (props.max - props.min)) * 100
   return (
     <label className="range">
       <span className="range__label">
-        {props.label} <output>{props.value}{props.unit}</output>
+        {props.label} <output>{props.format(props.value)}</output>
       </span>
       <input
         type="range"
@@ -386,60 +500,138 @@ function Range(props: {
   )
 }
 
-/** 플로우: PDF 파일 내보내기 로딩 → PDF 출력 → 다운로드 */
-function ExportDialog({ doc, onClose }: { doc: DocumentDetail; onClose: () => void }) {
-  const [studentId, setStudentId] = useState('')
-  const [name, setName] = useState('')
-  const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle')
+const HEADER_KEY = 'spuksak-pdf-header'
+type HeaderInfo = { department: string; studentId: string; name: string }
+
+function loadHeader(): HeaderInfo {
+  try {
+    return { department: '', studentId: '', name: '', ...JSON.parse(localStorage.getItem(HEADER_KEY) ?? '{}') }
+  } catch {
+    return { department: '', studentId: '', name: '' }
+  }
+}
+
+/**
+ * Figma 12/16 export · export_downloading · export_complete
+ * 왼쪽: 에디터와 같은 용지 미리보기 / 오른쪽: 머리글 정보 · 파일 제목 · 안내 · PDF 다운로드(저장중 → 저장됨)
+ */
+function ExportScreen({ doc, paper, onBack }: { doc: DocumentDetail; paper: ReactNode; onBack: () => void }) {
+  const [header, setHeader] = useState<HeaderInfo>(loadHeader)
+  const [fileName, setFileName] = useState('')
+  const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle')
   const [error, setError] = useState<string | null>(null)
 
+  const set = (k: keyof HeaderInfo) => (e: ChangeEvent<HTMLInputElement>) => {
+    setHeader((h) => ({ ...h, [k]: e.target.value }))
+    setState('idle')
+  }
+
   const download = async () => {
-    setState('loading')
+    setState('saving')
+    setError(null)
     try {
-      const header = studentId || name ? { studentId: studentId || undefined, name: name || undefined } : undefined
+      localStorage.setItem(HEADER_KEY, JSON.stringify(header)) // 다음에도 그대로 채워 둠
+      const h = {
+        department: header.department.trim() || undefined,
+        studentId: header.studentId.trim() || undefined,
+        name: header.name.trim() || undefined,
+      }
       // 저장 안 된 변경도 들어가도록 지금 화면의 글·설정 그대로 보냄
-      const blob = await api.createPdf({ title: doc.title, content: doc.content, settings: doc.settings, header })
+      const blob = await api.createPdf({
+        title: doc.title,
+        content: doc.content,
+        settings: doc.settings,
+        header: h.department || h.studentId || h.name ? h : undefined,
+      })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `${doc.title || '문서'}.pdf`
+      a.download = `${fileName.trim() || doc.title || '문서'}.pdf` // 미입력시 문서 제목
       a.click()
       URL.revokeObjectURL(url)
-      onClose()
+      setState('saved')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'PDF를 만들지 못했어요')
-      setState('error')
+      setState('idle')
     }
   }
 
   return (
-    <div className="overlay overlay--modal" role="dialog" aria-modal="true" aria-labelledby="export-title" onClick={onClose}>
-      <div className="dialog" onClick={(e) => e.stopPropagation()}>
-        {state === 'loading' ? (
-          <>
-            <div className="spinner" aria-hidden="true" />
-            <p className="dialog__title" role="status">PDF 파일 내보내는 중…</p>
-          </>
-        ) : (
-          <>
-            <h2 id="export-title" className="dialog__title">PDF로 내보내기</h2>
-            <p className="dialog__desc">머리글에 넣을 정보 (선택)</p>
-            <label className="dialog__field">
-              <span>학번</span>
-              <input value={studentId} onChange={(e) => setStudentId(e.target.value)} inputMode="numeric" placeholder="20241234" />
-            </label>
-            <label className="dialog__field">
-              <span>이름</span>
-              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="홍길동" />
-            </label>
-            {error && <p className="dialog__error" role="alert">{error}</p>}
-            <div className="dialog__actions">
-              <button className="btn btn--light" onClick={onClose}>취소</button>
-              <button className="btn btn--yellow" onClick={download}>PDF 다운로드</button>
+    <div className="screen export">
+      <AppBar tall title="PDF로 내보내기" left={<BackButton label="에디터로 돌아가기" onClick={onBack} />} />
+      <main className="export__body">
+        <div className="export__layout">
+          <section className="export__card export__card--preview" aria-label="PDF 미리보기">
+            <div className="export__paper">{paper}</div>
+          </section>
+
+          <div className="export__side">
+            <section className="export__card">
+              <h2 className="export__title">머리글에 넣을 정보</h2>
+              <p className="export__hint">입력한 정보는 모든 페이지 우측 상단에 자동으로 표기돼요. 미입력시 생략돼요.</p>
+              <label className="export__field">
+                <span>학과</span>
+                <input value={header.department} onChange={set('department')} placeholder="디자인과" maxLength={30} />
+              </label>
+              <label className="export__field">
+                <span>학번</span>
+                <input value={header.studentId} onChange={set('studentId')} placeholder="20232135" inputMode="numeric" maxLength={30} />
+              </label>
+              <label className="export__field">
+                <span>이름</span>
+                <input value={header.name} onChange={set('name')} placeholder="김채연" maxLength={30} />
+              </label>
+            </section>
+
+            <section className="export__card">
+              <h2 className="export__title">파일 제목</h2>
+              <p className="export__hint">미입력시 문서 제목으로 자동 저장돼요.</p>
+              <input
+                className="export__file-input"
+                value={fileName}
+                onChange={(e) => setFileName(e.target.value)}
+                placeholder={doc.title || '문서'}
+                maxLength={100}
+                aria-label="파일 제목"
+              />
+            </section>
+
+            <ul className="export__notes">
+              <li>
+                <img src={iconAlertDark} width={34} height={34} alt="" />
+                영문 및 일부 특수기호는 기본 서체로 출력될 수 있습니다.
+              </li>
+              <li>
+                <img src={iconAlertDark} width={34} height={34} alt="" />
+                다운로드 전 왼쪽 미리보기에서 문서를 최종 확인해 주세요.
+              </li>
+            </ul>
+
+            <div className="export__actions">
+              <div className="export__download">
+                <button className="btn btn--yellow" onClick={download} disabled={state === 'saving'}>
+                  <img src={iconDownload} width={24} height={24} alt="" />
+                  PDF 다운로드
+                </button>
+                {state !== 'idle' && (
+                  <span className="export__status" role="status">
+                    <img
+                      className={state === 'saving' ? 'export__spin' : undefined}
+                      src={state === 'saving' ? iconSaving : iconSaved}
+                      width={state === 'saving' ? 24 : 32}
+                      height={state === 'saving' ? 24 : 32}
+                      alt=""
+                    />
+                    {state === 'saving' ? '저장중' : '저장됨'}
+                  </span>
+                )}
+              </div>
+              {error && <p className="export__error" role="alert">{error}</p>}
+              <p className="export__caption">다운로드 후에도 내 문서함에서 언제든 다시 수정할 수 있어요.</p>
             </div>
-          </>
-        )}
-      </div>
+          </div>
+        </div>
+      </main>
     </div>
   )
 }

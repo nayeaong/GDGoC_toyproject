@@ -19,11 +19,13 @@ export interface FontJobState {
   errorMessage?: string | null
   /** AI 서버 대기열에서 5분 넘게 기다리는 중 */
   waiting?: boolean
+  /** 다시 쓰기로 만든 작업 (다시 쓰기는 최대 1번) */
+  rewritten?: boolean
 }
 
 interface Ctx {
   job: FontJobState | null
-  start: (jobId: number) => void
+  start: (jobId: number, opts?: { rewritten?: boolean }) => void
   clear: () => void
 }
 
@@ -98,9 +100,9 @@ export function FontJobProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const start = useCallback(
-    (jobId: number) => {
+    (jobId: number, opts?: { rewritten?: boolean }) => {
       setToast(null)
-      update({ jobId, status: 'QUEUED', progress: 0 })
+      update({ jobId, status: 'QUEUED', progress: 0, rewritten: opts?.rewritten })
     },
     [update],
   )
@@ -115,6 +117,7 @@ export function FontJobProvider({ children }: { children: ReactNode }) {
 
   const running = isRunning(job)
   const jobId = job?.jobId
+  const rewritten = job?.rewritten
 
   useEffect(() => {
     if (!running || jobId === undefined) return
@@ -130,6 +133,7 @@ export function FontJobProvider({ children }: { children: ReactNode }) {
           badCells: res.badCells,
           errorMessage: res.errorMessage,
           waiting: res.waiting,
+          rewritten,
         })
         if (res.status === 'NEEDS_REWRITE') {
           browserNotify('다시 써야 할 글자가 있어요', '알아보기 어려운 칸만 다시 써 주세요.')
@@ -151,7 +155,7 @@ export function FontJobProvider({ children }: { children: ReactNode }) {
       alive = false
       clearInterval(t)
     }
-  }, [running, jobId, update])
+  }, [running, jobId, rewritten, update])
 
   return (
     <FontJobContext.Provider value={{ job, start, clear }}>
@@ -184,7 +188,9 @@ export function FontJobBanner() {
   if (job?.status === 'NEEDS_REWRITE') {
     return (
       <Link to="/register" className="job-banner" role="status">
-        다시 써야 할 글자가 {job.badCells?.length ?? 0}개 있어요. 눌러서 다시 쓰기
+        {job.rewritten
+          ? '다시 써도 알아보기 어려운 글자가 있어요. 눌러서 확인하기'
+          : `다시 써야 할 글자가 ${job.badCells?.length ?? 0}개 있어요. 눌러서 다시 쓰기`}
       </Link>
     )
   }
