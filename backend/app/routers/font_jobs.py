@@ -62,14 +62,13 @@ def upload_cells(job_id: int, cells: dict[str, bytes]):
 
 
 def new_job(user_id: str, sample_id: int, retry_of: int | None = None) -> int:
-    # 작업 행 + 폰트 v1~v3 빈 행 만들기 (AI는 fonts 행을 READY로 바꾸기만 하면 됨)
+    # 작업 행 + 폰트 v1 빈 행 만들기 (AI는 fonts 행을 READY로 바꾸기만 하면 됨)
     job = supabase.table("font_jobs").insert({
         "user_id": user_id, "sample_id": sample_id, "status": "CROPPING", "retry_of": retry_of,
     }).execute().data[0]
-    supabase.table("fonts").insert([
-        {"job_id": job["id"], "user_id": user_id, "version": v, "status": "PENDING"}
-        for v in ("v1", "v2", "v3")
-    ]).execute()
+    supabase.table("fonts").insert({
+        "job_id": job["id"], "user_id": user_id, "version": "v1", "status": "PENDING",  # 폰트는 1개만 (12/18 AI 확정)
+    }).execute()
     return job["id"]
 
 
