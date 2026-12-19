@@ -2,7 +2,6 @@ import { useEffect, useState, type ChangeEvent, type DragEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, charOf, type BadCell } from '../api'
 import { AppBar, BackButton } from '../components/AppBar'
-import { useSoonToast } from '../components/SoonToast'
 import { askNotificationPermission, isRunning, minutesLeft, statusText, useFontJob } from '../fontJob'
 import { PAGE_MM, TEMPLATE_CELLS } from '../templateCells'
 import template from '../assets/template.png'
@@ -65,7 +64,6 @@ function TemplateView({ cells }: { cells: BadCell[] }) {
 export default function Register() {
   const navigate = useNavigate()
   const { job, start, clear } = useFontJob()
-  const soon = useSoonToast()
   const needsRewrite = job?.status === 'NEEDS_REWRITE'
   // 이미 진행 중인 작업이 있으면 바로 대기 화면
   const [phase, setPhase] = useState<Phase>(() => (isRunning(job) ? 'processing' : 'input'))
@@ -75,6 +73,8 @@ export default function Register() {
   const [fileError, setFileError] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
+  // 새 작업을 보내는 동안엔 원래 작업(NEEDS_REWRITE) 상태를 무시 → 대기 화면이 바로 닫히지 않게
+  const [leftJob, setLeftJob] = useState<number | null>(null)
 
   const badCells: BadCell[] = needsRewrite ? job?.badCells ?? [] : []
   const chars = badCells.map(charOf)
@@ -102,6 +102,7 @@ export default function Register() {
   const submit = async () => {
     if (!file) return
     askNotificationPermission() // 10~30분 뒤 완료 알림용
+    setLeftJob(job?.jobId ?? null)
     setPhase('processing')
     try {
       const { sampleId } = await api.uploadSample(file, 'upload')
@@ -122,15 +123,16 @@ export default function Register() {
   }
 
   const status = job?.status
+  const stale = job !== null && job.jobId === leftJob
   useEffect(() => {
-    if (phase !== 'processing') return
+    if (phase !== 'processing' || stale) return
     if (status === 'DONE') setPhase('done')
     else if (status === 'FAILED') setPhase('error')
     else if (status === 'NEEDS_REWRITE') {
       setPhase('input')
       setBadPopup(true)
     }
-  }, [phase, status])
+  }, [phase, status, stale])
 
   useEffect(() => {
     if (phase !== 'done') return
@@ -147,6 +149,21 @@ export default function Register() {
     setErrorMsg(null)
     setPhase('input')
   }
+  // 4-1 sampleId 없이 → 불량 칸도 원래 글씨로 새 작업 (다시 쓰기 횟수엔 안 셈)
+  const proceed = async () => {
+    if (!job) return
+    setBadPopup(false)
+    setLeftJob(job.jobId)
+    setPhase('processing')
+    try {
+      const res = await api.rewriteCells(job.jobId)
+      start(res.jobId, { rewritten: true })
+    } catch (e) {
+      setErrorMsg(errorText(e))
+      setPhase('error')
+    }
+  }
+
   const restart = () => {
     clear()
     setBadPopup(false)
@@ -277,8 +294,7 @@ export default function Register() {
             ))}
           </p>
           <div className="overlay__links">
-            {/* 불량 칸을 그대로 두고 진행하는 API 가 아직 없음 → 안내만 */}
-            <button className="overlay__link" onClick={soon.show}>그냥 진행하기</button>
+            <button className="overlay__link" onClick={proceed}>그냥 진행하기</button>
             {rewriteUsed ? (
               <button className="overlay__link" onClick={restart}>처음부터 다시 등록하기</button>
             ) : (
@@ -308,7 +324,6 @@ export default function Register() {
         </div>
       )}
 
-      {soon.toast}
     </div>
   )
 }

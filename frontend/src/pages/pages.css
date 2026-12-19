@@ -110,6 +110,110 @@
   left: 1.9px;
 }
 
+/* Figma 12/16: 전체 문서 아래 80, 폴더끼리 29 간격, Medium 24 + 폴더 아이콘 */
+.library__folders {
+  display: flex;
+  flex-direction: column;
+  gap: 29px;
+  margin: 51px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.library__folder {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 29px;
+}
+
+.library__folder-icon {
+  flex-shrink: 0;
+}
+
+.library__folder-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.library__nav-item:hover {
+  color: var(--yellow-active);
+}
+
+/* 폴더 ⋯ 메뉴 버튼: 올리면 보임 */
+.library__more {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius);
+  font: 700 18px/1 'Pretendard Variable', Pretendard, sans-serif;
+  color: var(--gray2);
+  opacity: 0;
+}
+
+.library__folder:hover .library__more,
+.library__more:focus-visible,
+.library__more[aria-expanded='true'] {
+  opacity: 1;
+}
+
+.library__more:hover {
+  background: var(--outline-hover);
+}
+
+@media (hover: none) {
+  .library__more {
+    opacity: 1;
+  }
+}
+
+.library__add-folder {
+  font: 400 20px/1.2 'Pretendard Variable', Pretendard, sans-serif;
+  color: var(--gray2);
+}
+
+.library__add-folder:hover {
+  color: var(--yellow-active);
+}
+
+.library__name-input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--yellow);
+  border-radius: var(--radius);
+  background: #fff;
+  font: 500 20px/1 'Pretendard Variable', Pretendard, sans-serif;
+  color: var(--gray);
+  outline: none;
+}
+
+.drop-menu--small {
+  top: calc(100% + 4px);
+  width: max-content;
+  min-width: 140px;
+  max-width: 220px;
+}
+
+.drop-menu--small button {
+  padding: 10px 16px;
+  font-size: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.drop-menu--small button:first-child {
+  padding-top: 10px;
+}
+
+.drop-menu--small button:last-child {
+  padding-bottom: 10px;
+}
+
 .library__main {
   position: relative;
   flex: 1;
@@ -323,10 +427,23 @@
   box-shadow: 0 0 0 2px var(--yellow);
 }
 
-.doc-card__delete {
+.doc-card__tools {
   position: absolute;
   top: var(--space-1);
   right: var(--space-1);
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.doc-card:hover .doc-card__tools,
+.doc-card--menu .doc-card__tools,
+.doc-card__tools:focus-within {
+  opacity: 1;
+}
+
+.doc-card__tool {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -335,22 +452,19 @@
   border-radius: var(--radius);
   background: rgba(255, 255, 255, 0.9);
   color: var(--gray);
-  opacity: 0;
-  transition: opacity 0.15s;
 }
 
-.doc-card__delete svg {
+.doc-card__tool:hover {
+  background: var(--outline-hover);
+}
+
+.doc-card__tool svg {
   width: 18px;
   height: 18px;
 }
 
-.doc-card:hover .doc-card__delete,
-.doc-card__delete:focus-visible {
-  opacity: 1;
-}
-
 @media (hover: none) {
-  .doc-card__delete {
+  .doc-card__tools {
     opacity: 1;
   }
 }

@@ -1,7 +1,8 @@
-// 백엔드 코드(origin/feature/backend, 2026-12-13) 기준 타입
+// 백엔드 코드(origin/feature/backend 4747ea9, 2026-12-18) 기준 타입
 
 export type Background = 'blank' | 'lined' | 'grid'
-export type FontVersion = 'v1' | 'v2' | 'v3'
+/** 12/18 AI 확정: 폰트는 v1 한 개만. 보낼 땐 항상 'v1' (예전 v2·v3 문서도 api/index.ts 에서 v1 로 바꿈) */
+export type FontVersion = 'v1'
 export type SampleSource = 'upload' | 'camera' | 'pen'
 
 /** CROPPING(사진 펴고 칸 자르기) → QUEUED → AI 작업 → DONE / NEEDS_REWRITE / FAILED */
@@ -74,7 +75,15 @@ export interface DocumentBody {
 export interface DocumentSummary {
   documentId: number
   title: string
+  /** 들어 있는 폴더. null = 폴더 없음 */
+  folderId: number | null
   updatedAt: string
+}
+
+/** 폴더 (폴더 안에 폴더는 없음). 이름 1~30자 */
+export interface Folder {
+  folderId: number
+  name: string
 }
 
 export interface DocumentDetail extends DocumentBody {
@@ -89,7 +98,7 @@ export interface PdfBody {
   title?: string
   content?: string
   settings?: DocumentSettings
-  /** department(학과)는 Figma 12/16 에 추가됨 — 백엔드 Header 에 아직 없어서 무시됨 */
+  /** 학과 · 학번 · 이름 → 모든 장 오른쪽 위 */
   header?: { department?: string; studentId?: string; name?: string }
 }
 
@@ -120,15 +129,26 @@ export interface Api {
   uploadSample(file: Blob, source: SampleSource): Promise<{ sampleId: number }>
   createFontJob(sampleId: number): Promise<{ jobId: number; status: FontJobStatus }>
   getFontJob(jobId: number): Promise<FontJob>
-  /** 불량 칸만 다시 쓴 양식(올린 파일의 sampleId) → 불량 칸만 교체해 새 작업 */
-  rewriteCells(jobId: number, sampleId: number): Promise<{ jobId: number; status: FontJobStatus }>
+  /**
+   * 4-1. 불량 칸만 다시 쓴 양식(올린 파일의 sampleId) → 불량 칸만 교체해 새 작업.
+   * sampleId 없이 보내면 "그냥 진행하기" (불량 칸도 원래 글씨로). 다시 쓰기는 1번만 (두 번째는 400)
+   */
+  rewriteCells(jobId: number, sampleId?: number): Promise<{ jobId: number; status: FontJobStatus }>
   /** jobId 없으면 가장 최근 폰트. 아직 없으면 null */
   getFont(jobId?: number | null): Promise<Font | null>
   listDocuments(): Promise<DocumentSummary[]>
   getDocument(id: number): Promise<DocumentDetail>
-  createDocument(body: DocumentBody): Promise<{ documentId: number }>
+  /** folderId 를 주면 그 폴더 안에 만듦 */
+  createDocument(body: DocumentBody & { folderId?: number | null }): Promise<{ documentId: number }>
   updateDocument(id: number, body: DocumentBody): Promise<{ documentId: number }>
   deleteDocument(id: number): Promise<void>
+  /** 9-1. 문서를 폴더에 넣기 · 빼기(null) */
+  moveDocument(id: number, folderId: number | null): Promise<{ documentId: number; folderId: number | null }>
+  /** 12~15. 폴더 목록(만든 순) · 만들기 · 이름 바꾸기 · 삭제(안의 문서는 남고 폴더 없음으로) */
+  listFolders(): Promise<Folder[]>
+  createFolder(name: string): Promise<{ folderId: number }>
+  renameFolder(id: number, name: string): Promise<{ folderId: number }>
+  deleteFolder(id: number): Promise<void>
   createPdf(body: PdfBody): Promise<Blob>
 }
 

@@ -1,11 +1,14 @@
 // 백엔드 연동 전까지 쓰는 목업. localStorage 에 저장해서 새로고침해도 유지된다.
-import { ApiError, type Api, type DocumentDetail, type FontJob } from './types'
+import { ApiError, type Api, type DocumentDetail, type Folder, type FontJob } from './types'
 
 const KEY = 'spuksak-mock'
 
 interface MockDb {
   nextId: number
-  documents: DocumentDetail[]
+  documents: (DocumentDetail & { folderId?: number | null })[]
+  folders?: Folder[]
+  /** 다시 쓰기로 만든 작업 → 원래 작업 */
+  retryOf?: Record<number, number>
   /** jobId -> 시작 시각(ms) */
   jobs: Record<number, number>
   fontReady: boolean
@@ -35,6 +38,16 @@ function save() {
 
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms))
 const now = () => new Date().toISOString()
+
+function findFolder(id: number) {
+  const folder = (db.folders ??= []).find((f) => f.folderId === id)
+  if (!folder) throw new ApiError(404, 'NOT_FOUND', '폴더를 찾을 수 없어요')
+  return folder
+}
+
+function checkName(name: string) {
+  if (!name.trim() || name.length > 30) throw new ApiError(400, 'INVALID_INPUT', '폴더 이름은 1~30자로 써주세요')
+}
 
 function findDoc(id: number) {
   const doc = db.documents.find((d) => d.documentId === id)
@@ -83,9 +96,14 @@ export const mockApi: Api = {
     return job
   },
 
-  async rewriteCells() {
+  async rewriteCells(oldId, sampleId) {
     await delay()
+    db.retryOf ??= {}
+    if (sampleId !== undefined && db.retryOf[oldId]) {
+      throw new ApiError(400, 'INVALID_INPUT', '다시 쓰기는 한 번만 할 수 있어요')
+    }
     const jobId = db.nextId++
+    db.retryOf[jobId] = oldId
     db.jobs[jobId] = Date.now()
     save()
     return { jobId, status: 'QUEUED' }
@@ -97,7 +115,7 @@ export const mockApi: Api = {
     if (!db.fontReady) return null
     return {
       jobId: 1,
-      versions: (['v1', 'v2', 'v3'] as const).map((version) => ({ version, status: 'PENDING' as const, url: null })),
+      versions: [{ version: 'v1', status: 'PENDING', url: null }],
     }
   },
 
@@ -105,7 +123,7 @@ export const mockApi: Api = {
     await delay()
     return [...db.documents]
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      .map(({ documentId, title, updatedAt }) => ({ documentId, title, updatedAt }))
+      .map(({ documentId, title, folderId, updatedAt }) => ({ documentId, title, folderId: folderId ?? null, updatedAt }))
   },
 
   async getDocument(id) {
@@ -113,10 +131,11 @@ export const mockApi: Api = {
     return structuredClone(findDoc(id))
   },
 
-  async createDocument(body) {
+  async createDocument({ folderId = null, ...body }) {
     await delay()
+    if (folderId !== null) findFolder(folderId)
     const documentId = db.nextId++
-    db.documents.push({ ...structuredClone(body), documentId, updatedAt: now() })
+    db.documents.push({ ...structuredClone(body), folderId, documentId, updatedAt: now() })
     save()
     return { documentId }
   },
@@ -132,6 +151,44 @@ export const mockApi: Api = {
     await delay()
     findDoc(id)
     db.documents = db.documents.filter((d) => d.documentId !== id)
+    save()
+  },
+
+  async moveDocument(id, folderId) {
+    await delay()
+    if (folderId !== null) findFolder(folderId)
+    findDoc(id).folderId = folderId
+    save()
+    return { documentId: id, folderId }
+  },
+
+  async listFolders() {
+    await delay()
+    return structuredClone(db.folders ?? [])
+  },
+
+  async createFolder(name) {
+    await delay()
+    checkName(name)
+    const folderId = db.nextId++
+    ;(db.folders ??= []).push({ folderId, name })
+    save()
+    return { folderId }
+  },
+
+  async renameFolder(id, name) {
+    await delay()
+    checkName(name)
+    findFolder(id).name = name
+    save()
+    return { folderId: id }
+  },
+
+  async deleteFolder(id) {
+    await delay()
+    findFolder(id)
+    db.folders = db.folders!.filter((f) => f.folderId !== id)
+    db.documents.forEach((d) => d.folderId === id && (d.folderId = null)) // 문서는 남김
     save()
   },
 

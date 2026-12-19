@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { api, fontUrl, formatKST, type Background, type DocumentDetail, type DocumentSettings, type Font, type FontVersion } from '../api'
+import { api, fontUrl, formatKST, type Background, type DocumentDetail, type DocumentSettings, type Font } from '../api'
 import { AppBar, BackButton } from '../components/AppBar'
 import { useSoonToast } from '../components/SoonToast'
 import { Paper } from '../components/Paper'
@@ -15,6 +15,9 @@ import iconSliders from '../assets/icon-sliders.svg'
 import colorBlackOn from '../assets/color-black-on.svg'
 import colorRed from '../assets/color-red.svg'
 import colorBlue from '../assets/color-blue.svg'
+import colorBlack from '../assets/color-black.svg'
+import colorRedOn from '../assets/color-red-on.svg'
+import colorBlueOn from '../assets/color-blue-on.svg'
 import './pages.css'
 
 type Sym = { label: string; insert: string; title: string }
@@ -68,6 +71,12 @@ const MORE_SYMBOLS: Sym[][] = [
   ],
 ]
 
+const COLOR_DOTS: { value: TextColor; label: string; on: string; off: string }[] = [
+  { value: 'black', label: '검정', on: colorBlackOn, off: colorBlack },
+  { value: 'red', label: '빨강', on: colorRedOn, off: colorRed },
+  { value: 'blue', label: '파랑', on: colorBlueOn, off: colorBlue },
+]
+
 const BACKGROUNDS: { value: Background; label: string }[] = [
   { value: 'grid', label: '모눈' },
   { value: 'lined', label: '줄' },
@@ -75,6 +84,47 @@ const BACKGROUNDS: { value: Background; label: string }[] = [
 ]
 
 const SAVE_DELAY_MS = 800
+
+/*
+ * 글자 색 (API 6번): [red]글자[/red] · [blue]글자[/blue] → PDF 에 색 (#EB0D0D · #0088FF).
+ * 수식은 $ 바깥을 감싼다. 겹쳐 감싸면 서버가 못 읽으므로 한 겹만 쓴다.
+ */
+type TextColor = 'black' | 'red' | 'blue'
+const COLOR_SPAN = /\[(red|blue)\]([\s\S]*?)\[\/\1\]/g
+const COLOR_TAG = /\[\/?(red|blue)\]/g
+
+/** 커서(start~end)를 감싸고 있는 색 구간 */
+function colorSpanAt(text: string, start: number, end: number) {
+  for (const m of text.matchAll(COLOR_SPAN)) {
+    const open = m.index!
+    const close = open + m[0].length
+    const inner = open + m[1].length + 2
+    if (start >= inner && end <= close - m[1].length - 3) {
+      return { color: m[1] as 'red' | 'blue', open, inner, close, body: m[2] }
+    }
+  }
+  return null
+}
+
+/** 고른 글자(없으면 커서 자리)에 색 입히기 → 새 글과 새 선택 범위 */
+function applyColor(text: string, start: number, end: number, color: TextColor) {
+  const span = colorSpanAt(text, start, end)
+  if (span) {
+    // 이미 색 구간 안: 그 구간 색만 바꾸거나(검정이면) 풀기
+    const before = text.slice(0, span.open)
+    const after = text.slice(span.close)
+    const wrapped = color === 'black' ? span.body : `[${color}]${span.body}[/${color}]`
+    const shift = color === 'black' ? -(span.inner - span.open) : color.length - span.color.length
+    return { text: before + wrapped + after, start: start + shift, end: end + shift }
+  }
+  const picked = text.slice(start, end).replace(COLOR_TAG, '')
+  if (color === 'black') {
+    return { text: text.slice(0, start) + picked + text.slice(end), start, end: start + picked.length }
+  }
+  const openTag = `[${color}]`
+  const next = text.slice(0, start) + openTag + picked + `[/${color}]` + text.slice(end)
+  return { text: next, start: start + openTag.length, end: start + openTag.length + picked.length }
+}
 
 /*
  * 미리보기 = PDF 가 똑같이 나오도록 백엔드 pdf_maker.py 와 같은 규칙 (단위 pt, 용지 폭 595)
@@ -111,6 +161,7 @@ export default function Editor() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [savedAt, setSavedAt] = useState<string | null>(null)
   const soon = useSoonToast()
+  const [caretColor, setCaretColor] = useState<TextColor>('black')
 
   // ---------- 불러오기 ----------
   useEffect(() => {
@@ -187,6 +238,25 @@ export default function Editor() {
       el.focus()
       const pos = s + (caret === -1 ? text.length : caret)
       el.setSelectionRange(pos, pos)
+    })
+  }
+
+  // ---------- 글자 색 ----------
+  const syncCaretColor = () => {
+    const el = textRef.current
+    if (!el) return
+    setCaretColor(colorSpanAt(el.value, el.selectionStart, el.selectionEnd)?.color ?? 'black')
+  }
+
+  const paint = (color: TextColor) => {
+    const el = textRef.current
+    if (!el || !doc) return
+    const r = applyColor(doc.content, el.selectionStart, el.selectionEnd, color)
+    patch({ content: r.text })
+    setCaretColor(color)
+    requestAnimationFrame(() => {
+      el.focus()
+      el.setSelectionRange(r.start, r.end)
     })
   }
 
@@ -279,6 +349,7 @@ export default function Editor() {
         style={textStyle}
         value={doc.content}
         onChange={(e) => patch({ content: e.target.value })}
+        onSelect={syncCaretColor}
         readOnly={exporting}
         placeholder="여기에 과제를 작성하세요. 수식은 위 버튼이나 $...$ 로 입력해요."
         spellCheck={false}
@@ -378,17 +449,21 @@ export default function Editor() {
           )}
         </div>
 
-        {/* 글자 색: PDF 는 아직 검정만 됨 → 빨강·파랑은 안내만 */}
+        {/* 글자 색: 고른 글자를 [red]…[/red] 로 감쌈. 커서 자리 색이 노란 테두리 */}
         <div className="editor__colors" role="group" aria-label="글자 색">
-          <button className="color-dot" aria-pressed="true" aria-label="검정">
-            <img src={colorBlackOn} width={36} height={36} alt="" />
-          </button>
-          <button className="color-dot" aria-pressed="false" aria-label="빨강" onClick={soon.show}>
-            <img src={colorRed} width={32} height={32} alt="" />
-          </button>
-          <button className="color-dot" aria-pressed="false" aria-label="파랑" onClick={soon.show}>
-            <img src={colorBlue} width={32} height={32} alt="" />
-          </button>
+          {COLOR_DOTS.map((c) => (
+            <button
+              key={c.value}
+              className="color-dot"
+              aria-pressed={caretColor === c.value}
+              aria-label={c.label}
+              title={`${c.label} (글자를 고르고 누르세요)`}
+              onPointerDown={(e) => e.preventDefault()} // 본문 선택이 풀리지 않게
+              onClick={() => paint(c.value)}
+            >
+              <img src={caretColor === c.value ? c.on : c.off} width={caretColor === c.value ? 36 : 32} height={caretColor === c.value ? 36 : 32} alt="" />
+            </button>
+          ))}
         </div>
 
         <button
@@ -435,27 +510,7 @@ export default function Editor() {
               </div>
             </section>
 
-            {/* 디자인엔 없지만 서버가 폰트 버전(v1~v3)을 따로 만들어서 남겨 둠 */}
-            <section className="editor__section">
-              <h2 className="editor__section-title">글씨체 버전</h2>
-              <div className="editor__choices">
-                {(['v1', 'v2', 'v3'] as const).map((v) => {
-                  const note = versionNote(font?.versions.find((x) => x.version === v)?.status)
-                  return (
-                    <button
-                      key={v}
-                      className={`btn ${s.version === v ? 'btn--yellow' : 'btn--outline'}`}
-                      aria-pressed={s.version === v}
-                      title={note ? note.trim() : undefined}
-                      onClick={() => patchSettings({ version: v as FontVersion })}
-                    >
-                      {v}
-                    </button>
-                  )
-                })}
-              </div>
-              {!fontFamily && <p className="editor__hint">손글씨 폰트를 불러오지 못해 기본 글꼴로 보여요.</p>}
-            </section>
+            {!fontFamily && <p className="editor__hint">손글씨 폰트를 불러오지 못해 기본 글꼴로 보여요.</p>}
           </aside>
         )}
       </div>
@@ -463,12 +518,6 @@ export default function Editor() {
       {soon.toast}
     </div>
   )
-}
-
-function versionNote(status?: string) {
-  if (status === 'READY') return ''
-  if (status === 'FAILED') return ' (실패)'
-  return ' (생성 중)'
 }
 
 /** Figma sidepanner: 노란 채움 + 회색 선 + 노란 점 슬라이더 (253px) */

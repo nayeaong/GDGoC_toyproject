@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, DEFAULT_SETTINGS, type DocumentSummary } from '../api'
+import { api, DEFAULT_SETTINGS, type DocumentSummary, type Folder } from '../api'
 import { signOut } from '../auth'
 import { FontJobBanner, isRunning, useFontJob } from '../fontJob'
 import { TrashIcon } from '../components/icons'
@@ -10,14 +10,25 @@ import iconPlus from '../assets/icon-plus.svg'
 import iconSearch from '../assets/icon-search.svg'
 import iconSetting from '../assets/icon-setting.svg'
 import iconFile from '../assets/icon-file.svg'
+import iconFolder from '../assets/icon-folder.svg'
 import './pages.css'
 
 type Menu = 'new' | 'settings' | null
+/** 폴더 ⋯ 메뉴 · 문서 카드 폴더 옮기기 메뉴 (한 번에 하나만) */
+type Popup = { kind: 'folder' | 'move'; id: number } | null
+/** 폴더 이름 입력 중: 새 폴더 or 이름 바꾸기 */
+type Naming = { mode: 'new' } | { mode: 'rename'; id: number } | null
 
-/** Figma wireframe_2: library / library_empty */
+/** Figma 12/16: library / library_empty. 폴더 = 왼쪽 목록 (만들기·이름 바꾸기·삭제·옮기기는 디자인 없어 같은 스타일로) */
 export default function Library() {
   const navigate = useNavigate()
   const [docs, setDocs] = useState<DocumentSummary[] | null>(null)
+  const [folders, setFolders] = useState<Folder[]>([])
+  const [current, setCurrent] = useState<number | null>(null) // null = 전체 문서
+  const [popup, setPopup] = useState<Popup>(null)
+  const popupRef = useRef<HTMLDivElement>(null)
+  const [naming, setNaming] = useState<Naming>(null)
+  const [nameDraft, setNameDraft] = useState('')
   const [hasFont, setHasFont] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const soon = useSoonToast()
@@ -33,9 +44,15 @@ export default function Library() {
     setError(null)
     try {
       // getFont() = 다 만들어진(READY) 폰트가 있는 가장 최근 작업, 없으면 null
-      const [list, font] = await Promise.all([api.listDocuments(), api.getFont()])
+      const [list, font, folderList] = await Promise.all([
+        api.listDocuments(),
+        api.getFont(),
+        api.listFolders().catch(() => [] as Folder[]), // 폴더가 안 불러와져도 문서는 보이게
+      ])
       setDocs(list)
       setHasFont(font !== null)
+      setFolders(folderList)
+      setCurrent((c) => (c !== null && !folderList.some((f) => f.folderId === c) ? null : c))
     } catch (e) {
       setError(e instanceof Error ? e.message : '문서를 불러오지 못했어요')
       setDocs([])
@@ -64,6 +81,15 @@ export default function Library() {
     return () => document.removeEventListener('pointerdown', close)
   }, [menu])
 
+  useEffect(() => {
+    if (!popup) return
+    const close = (e: PointerEvent) => {
+      if (!popupRef.current?.contains(e.target as Node)) setPopup(null)
+    }
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
+  }, [popup])
+
   // 플로우차트: 내 손글씨 없으면 → 손글씨 등록 / 있으면 → 새 문서 작성
   const createDocument = async () => {
     setMenu(null)
@@ -78,6 +104,7 @@ export default function Library() {
         title: '제목 없는 문서',
         content: '',
         settings: { ...DEFAULT_SETTINGS, fontId: font?.jobId ?? null },
+        folderId: current, // 폴더를 보고 있으면 그 폴더 안에
       })
       navigate(`/editor/${documentId}`)
     } catch (e) {
@@ -102,6 +129,78 @@ export default function Library() {
     }
   }
 
+  // ---------- 폴더 ----------
+  const fail = (e: unknown, fallback: string) => setError(e instanceof Error ? e.message : fallback)
+
+  const startNaming = (n: Naming, draft = '') => {
+    setPopup(null)
+    setNaming(n)
+    setNameDraft(draft)
+  }
+
+  const saveName = async () => {
+    if (!naming) return
+    const name = nameDraft.trim().slice(0, 30)
+    const n = naming
+    setNaming(null)
+    if (!name) return
+    try {
+      if (n.mode === 'new') {
+        const { folderId } = await api.createFolder(name)
+        setFolders((prev) => [...prev, { folderId, name }])
+        setCurrent(folderId)
+      } else {
+        await api.renameFolder(n.id, name)
+        setFolders((prev) => prev.map((f) => (f.folderId === n.id ? { ...f, name } : f)))
+      }
+    } catch (e) {
+      fail(e, '폴더를 저장하지 못했어요')
+    }
+  }
+
+  const onNameKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return // 한글 입력 중 Enter 무시
+    if (e.key === 'Enter') e.currentTarget.blur()
+    if (e.key === 'Escape') setNaming(null)
+  }
+
+  const removeFolder = async (folder: Folder) => {
+    setPopup(null)
+    if (!confirm(`'${folder.name}' 폴더를 삭제할까요? 안에 있던 문서는 전체 문서에 남아요.`)) return
+    try {
+      await api.deleteFolder(folder.folderId)
+      setFolders((prev) => prev.filter((f) => f.folderId !== folder.folderId))
+      setDocs((prev) => prev?.map((d) => (d.folderId === folder.folderId ? { ...d, folderId: null } : d)) ?? null)
+      if (current === folder.folderId) setCurrent(null)
+    } catch (e) {
+      fail(e, '폴더를 삭제하지 못했어요')
+    }
+  }
+
+  const move = async (doc: DocumentSummary, folderId: number | null) => {
+    setPopup(null)
+    try {
+      await api.moveDocument(doc.documentId, folderId)
+      setDocs((prev) => prev?.map((d) => (d.documentId === doc.documentId ? { ...d, folderId } : d)) ?? null)
+    } catch (e) {
+      fail(e, '문서를 옮기지 못했어요')
+    }
+  }
+
+  const nameInput = (
+    <input
+      className="library__name-input"
+      value={nameDraft}
+      onChange={(e) => setNameDraft(e.target.value)}
+      onBlur={saveName}
+      onKeyDown={onNameKey}
+      maxLength={30}
+      placeholder="폴더 이름"
+      aria-label="폴더 이름"
+      autoFocus
+    />
+  )
+
   // 내 손글씨 상태: 등록됨(초록) / 만드는 중·다시 쓰기 필요(노랑) / 없음(회색)
   const fontState = hasFont ? 'ready' : isRunning(job) || job?.status === 'NEEDS_REWRITE' ? 'running' : 'none'
   const fontStateLabel = {
@@ -111,8 +210,10 @@ export default function Library() {
   }[fontState]
 
   const q = query?.trim().toLowerCase() ?? ''
-  const shown = docs?.filter((d) => d.title.toLowerCase().includes(q)) ?? null
-  const empty = docs?.length === 0 && !error
+  const shown =
+    docs?.filter((d) => (current === null || d.folderId === current) && d.title.toLowerCase().includes(q)) ?? null
+  // 문서도 폴더도 없을 때만 Figma library_empty (왼쪽 패널 없음)
+  const empty = docs?.length === 0 && folders.length === 0 && !error
 
   const title = <h1 className="library__title">내 문서함</h1>
 
@@ -123,12 +224,62 @@ export default function Library() {
           {title}
           <ul className="library__nav">
             <li>
-              <button className="library__nav-item" aria-current="page">
+              <button className="library__nav-item" aria-current={current === null ? 'page' : undefined} onClick={() => setCurrent(null)}>
                 <span className="library__nav-icon" aria-hidden="true">
                   <img src={iconFile} alt="" />
                 </span>
                 전체 문서
               </button>
+            </li>
+          </ul>
+
+          <ul className="library__folders" aria-label="폴더">
+            {folders.map((f) => (
+              <li key={f.folderId} className="library__folder">
+                <img className="library__folder-icon" src={iconFolder} width={24} height={24} alt="" />
+                {naming?.mode === 'rename' && naming.id === f.folderId ? (
+                  nameInput
+                ) : (
+                  <>
+                    <button
+                      className="library__nav-item library__folder-name"
+                      aria-current={current === f.folderId ? 'page' : undefined}
+                      onClick={() => setCurrent(f.folderId)}
+                      title={f.name}
+                    >
+                      {f.name}
+                    </button>
+                    <div className="library__menu-anchor" ref={popup?.kind === 'folder' && popup.id === f.folderId ? popupRef : undefined}>
+                      <button
+                        className="library__more"
+                        onClick={() => setPopup(popup?.kind === 'folder' && popup.id === f.folderId ? null : { kind: 'folder', id: f.folderId })}
+                        aria-label={`${f.name} 폴더 메뉴`}
+                        aria-expanded={popup?.kind === 'folder' && popup.id === f.folderId}
+                      >
+                        ⋯
+                      </button>
+                      {popup?.kind === 'folder' && popup.id === f.folderId && (
+                        <div className="drop-menu drop-menu--small" role="menu">
+                          <button role="menuitem" onClick={() => startNaming({ mode: 'rename', id: f.folderId }, f.name)}>이름 바꾸기</button>
+                          <button role="menuitem" onClick={() => removeFolder(f)}>삭제</button>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+              </li>
+            ))}
+            <li className="library__folder">
+              {naming?.mode === 'new' ? (
+                <>
+                  <img className="library__folder-icon" src={iconFolder} width={24} height={24} alt="" />
+                  {nameInput}
+                </>
+              ) : (
+                <button className="library__add-folder" onClick={() => startNaming({ mode: 'new' })}>
+                  + 새 폴더
+                </button>
+              )}
             </li>
           </ul>
         </nav>
@@ -224,19 +375,54 @@ export default function Library() {
         ) : (
           <div className="library__grid">
             {shown?.map((doc) => (
-              <div className="doc-card" key={doc.documentId}>
+              <div className={`doc-card ${popup?.kind === 'move' && popup.id === doc.documentId ? 'doc-card--menu' : ''}`} key={doc.documentId}>
                 <button className="doc-card__open" onClick={() => navigate(`/editor/${doc.documentId}`)}>
                   <span className="doc-card__thumb" aria-hidden="true">
                     <Paper background="lined" />
                   </span>
                   <span className="doc-card__title">{doc.title}</span>
                 </button>
-                <button className="doc-card__delete" onClick={() => remove(doc)} aria-label={`${doc.title} 삭제`}>
-                  <TrashIcon />
-                </button>
+                <div className="doc-card__tools">
+                  <div className="library__menu-anchor" ref={popup?.kind === 'move' && popup.id === doc.documentId ? popupRef : undefined}>
+                    <button
+                      className="doc-card__tool"
+                      onClick={() => setPopup(popup?.kind === 'move' && popup.id === doc.documentId ? null : { kind: 'move', id: doc.documentId })}
+                      aria-label={`${doc.title} 폴더 옮기기`}
+                      aria-expanded={popup?.kind === 'move' && popup.id === doc.documentId}
+                      title="폴더 옮기기"
+                    >
+                      <img src={iconFolder} width={18} height={18} alt="" />
+                    </button>
+                    {popup?.kind === 'move' && popup.id === doc.documentId && (
+                      <div className="drop-menu drop-menu--end drop-menu--small" role="menu">
+                        {folders
+                          .filter((f) => f.folderId !== doc.folderId)
+                          .map((f) => (
+                            <button key={f.folderId} role="menuitem" onClick={() => move(doc, f.folderId)}>
+                              {f.name}
+                            </button>
+                          ))}
+                        {doc.folderId !== null && (
+                          <button role="menuitem" onClick={() => move(doc, null)}>폴더에서 빼기</button>
+                        )}
+                        {folders.length === 0 && (
+                          <button role="menuitem" onClick={() => startNaming({ mode: 'new' })}>새 폴더 만들기</button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <button className="doc-card__tool" onClick={() => remove(doc)} aria-label={`${doc.title} 삭제`} title="삭제">
+                    <TrashIcon />
+                  </button>
+                </div>
               </div>
             ))}
-            {q && shown?.length === 0 && <p className="library__hint">‘{query}’ 제목의 문서가 없어요.</p>}
+            {shown?.length === 0 &&
+              (q ? (
+                <p className="library__hint">‘{query}’ 제목의 문서가 없어요.</p>
+              ) : (
+                <p className="library__hint">이 폴더에 문서가 없어요. + 버튼으로 새 문서를 만들어보세요.</p>
+              ))}
           </div>
         )}
       </main>

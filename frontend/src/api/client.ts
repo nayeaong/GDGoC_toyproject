@@ -50,8 +50,9 @@ export const httpApi: Api = {
   createFontJob: (sampleId) => request('/font-jobs', { method: 'POST', body: json({ sampleId }) }),
   getFontJob: (jobId) => request(`/font-jobs/${jobId}`),
 
+  // sampleId 없으면 {} → 그냥 진행하기
   rewriteCells: (jobId, sampleId) =>
-    request(`/font-jobs/${jobId}/rewrite`, { method: 'POST', body: json({ sampleId }) }),
+    request(`/font-jobs/${jobId}/rewrite`, { method: 'POST', body: json(sampleId === undefined ? {} : { sampleId }) }),
 
   async getFont(jobId) {
     try {
@@ -67,6 +68,12 @@ export const httpApi: Api = {
   createDocument: (body) => request('/documents', { method: 'POST', body: json(body) }),
   updateDocument: (id, body) => request(`/documents/${id}`, { method: 'PUT', body: json(body) }),
   deleteDocument: (id) => request(`/documents/${id}`, { method: 'DELETE' }),
+  moveDocument: (id, folderId) => request(`/documents/${id}/folder`, { method: 'PUT', body: json({ folderId }) }),
+
+  listFolders: () => request('/folders'),
+  createFolder: (name) => request('/folders', { method: 'POST', body: json({ name }) }),
+  renameFolder: (id, name) => request(`/folders/${id}`, { method: 'PUT', body: json({ name }) }),
+  deleteFolder: (id) => request(`/folders/${id}`, { method: 'DELETE' }),
 
   createPdf: (body) => request('/pdf', { method: 'POST', body: json(body) }),
 }
