@@ -18,6 +18,7 @@ KOREAN = "력밖몫원앉많듣쌀닭삶넓곬핥읊싫꿈집값멋했향낮꽃�
 DIGITS = "0123456789"
 SYMBOLS = "−<(|[{√π∫Σ"  # − 는 빼기 기호(U+2212), 키보드 - 아님
 CHARS = KOREAN + DIGITS + SYMBOLS
+GENERATED = ",."  # 칸 없음 -> AI가 사용자 글씨 보고 만듦 (U+002C, U+002E)
 
 # 2. 양식 크기 (단위 mm, A4 = 210 x 297)
 PAGE_W, PAGE_H = 210, 297
@@ -51,6 +52,7 @@ def make_spec() -> dict:
                    "positions": {str(k): v for k, v in MARKER_POS.items()}},
         "crop_inset_mm": CROP_INSET,
         "cells": cells,
+        "generated": [{"char": ch, "codepoint": f"U+{ord(ch):04X}"} for ch in GENERATED],
     }
 
 

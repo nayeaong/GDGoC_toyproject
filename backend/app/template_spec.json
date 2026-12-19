@@ -628,5 +628,15 @@
         23
       ]
     }
+  ],
+  "generated": [
+    {
+      "char": ",",
+      "codepoint": "U+002C"
+    },
+    {
+      "char": ".",
+      "codepoint": "U+002E"
+    }
   ]
 }
