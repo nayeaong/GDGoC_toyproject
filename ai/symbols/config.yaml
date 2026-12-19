@@ -1,0 +1,210 @@
+# 기호 생성 설정. 숫자·경로·옵션은 전부 여기에만 둔다(코드는 로직만).
+# 길이·크기 비율은 모두 "사용자 숫자 높이 H" 기준. 위치 y 는 "바닥선 위로 몇 H" (위가 +).
+# 맨 아래 tuned: 블록은 tune_crohme.py 가 자동으로 다시 쓴다(손으로 고치지 말 것). 같은 키가 있으면 tuned 값이 이긴다.
+
+paths:
+  # ai/ 폴더 기준 상대경로 (symbols/cfg.py 의 ROOT = ai/). 앞에 있는 파일부터 찾아 처음 있는 것을 쓴다
+  glyph_spec_candidates: [common/glyph_spec.yaml]
+  crohme_dir: data/crohme/stage2_symbols             # 튜닝 전용(CROHME 데이터, 저장소에 안 넣음): train / val / test
+  results_dir: results                               # 개발용 결과(저장소에 안 넣음)
+  out_glyphs_dir: out_glyphs                         # 개발용 결과(저장소에 안 넣음): out_glyphs/<사람>/U+XXXX.png
+
+output:
+  binarize: true          # true: 0/255 만 저장, false: 안티앨리어싱 회색 유지
+  binarize_thr: 0.5       # 축소 후 잉크 비율이 이 값 이상이면 검은색
+  margin: 2               # glyph_spec 에 margin 이 없을 때 쓰는 값: 글자와 칸 가장자리 최소 간격(px)
+  debug: false            # true 면 중간 이미지(마스크, 조합 전 부품)를 out_dir/debug 에 저장
+
+preprocess:
+  bg_window_div: 8        # 배경 보정 창 크기 = 칸 짧은 변 / 이 값
+  empty_min_dark: 128     # 가장 진한 픽셀이 이보다 밝으면 빈 칸
+  min_speck: 6            # 이 픽셀 수 미만의 점은 잡티
+  speck_frac: 0.01        # 전체 잉크의 이 비율 미만 덩어리는 잡티
+  border_line_frac: 0.5   # 칸 가장자리에 닿고 칸의 이 비율 이상 길면 테두리선 찌꺼기
+
+measure:
+  slant_ref: [U+0031, U+0034, U+0037, U+007C, U+0028, U+005B, U+007B]   # 사용자 기울기를 재는 글자
+
+inputs:                                  # 템플릿 입력 (별칭 포함: 앞 것이 우선)
+  digits: [U+0030, U+0031, U+0032, U+0033, U+0034, U+0035, U+0036, U+0037, U+0038, U+0039]
+  symbols: [U+2212, U+003C, U+0028, U+007C, U+005B, U+007B, U+221A, U+03C0, U+222B, U+03A3]
+  aliases: {U+2212: [U+2212, U+002D], U+03A3: [U+03A3, U+2211]}
+  required: [U+2212, U+003C, U+0028]     # 이게 없어도 전체가 멈추진 않고, 그 입력이 필요한 기호만 건너뛴다(참고용 목록)
+
+# 출력 기호와 표 순서 (preview·비교표 열 순서)
+output_order: [U+0030, U+0031, U+0032, U+0033, U+0034, U+0035, U+0036, U+0037, U+0038, U+0039,
+  U+002B, U+2212, U+00D7, U+00F7, U+003D, U+00B1, U+2260, U+003C, U+003E, U+2264, U+2265,
+  U+007B, U+007D, U+0028, U+0029, U+005B, U+005D, U+221A, U+03C0, U+2192, U+2194, U+2190,
+  U+221E, U+03B8, U+007C, U+222B, U+03A3, U+002C, U+002E]
+# 출력 기호가 필요로 하는 입력 (없으면 그 기호만 건너뜀)
+needs:
+  U+002B: [U+2212]
+  U+00D7: [U+2212]
+  U+00F7: [U+2212]
+  U+003D: [U+2212]
+  U+00B1: [U+2212]
+  U+2260: [U+2212]
+  U+003E: [U+003C]
+  U+2264: [U+003C, U+2212]
+  U+2265: [U+003C, U+2212]
+  U+007D: [U+007B]
+  U+0029: [U+0028]
+  U+005D: [U+005B]
+  U+2192: [U+2212, U+003C]
+  U+2194: [U+2212, U+003C]
+  U+2190: [U+2212, U+003C]
+  U+221E: [U+0038]
+  U+03B8: [U+0030, U+2212]
+  U+002C: [U+2212]          # , . 는 − 의 방향과 사용자 획 굵기(T)만 쓴다
+  U+002E: [U+2212]
+
+rules:
+  # 입력 기호는 사용자 글씨 그대로, 크기만 [ratio*(1-tol), ratio*(1+tol)] 안으로 넣는다. dim: h(높이)/w(너비)
+  fit:
+    digit: {dim: h, ratio: 1.0, tol: 0.05}   # 0~9 모두 (숫자 높이에 맞춘다)
+    U+2212: {dim: w, ratio: 0.65, tol: 0.3}
+    U+003C: {dim: h, ratio: 0.55, tol: 0.3}
+    U+0028: {dim: h, ratio: 1.2, tol: 0.2}
+    U+007C: {dim: h, ratio: 1.2, tol: 0.2}
+    U+005B: {dim: h, ratio: 1.2, tol: 0.2}
+    U+007B: {dim: h, ratio: 1.2, tol: 0.2}
+    U+221A: {dim: h, ratio: 1.0, tol: 0.2}
+    U+03C0: {dim: h, ratio: 0.75, tol: 0.25}
+    U+222B: {dim: h, ratio: 1.4, tol: 0.2}
+    U+03A3: {dim: h, ratio: 1.0, tol: 0.2}
+  # 놓는 위치. anchor: bottom(아래 끝)/center(상자 가운데), y: 바닥선 위로 H 배. axis = 수식 가운데선
+  axis: 0.49
+  place:
+    U+002E: {anchor: bottom, y: 0.0}          # 마침표: 점 아래 끝이 바닥선
+    U+002C: {anchor: bottom, y: -0.12}        # 쉼표: 꼬리가 바닥선 아래로 내려옴(H 배)
+    U+2212: {anchor: center, y: axis}
+    U+003C: {anchor: center, y: axis}
+    U+0028: {anchor: center, y: 0.45}
+    U+007C: {anchor: center, y: 0.45}
+    U+005B: {anchor: center, y: 0.45}
+    U+007B: {anchor: center, y: 0.45}
+    U+221A: {anchor: bottom, y: -0.02}
+    U+03C0: {anchor: bottom, y: 0.0}
+    U+222B: {anchor: center, y: 0.4}
+    U+03A3: {anchor: bottom, y: 0.0}
+    U+002B: {anchor: center, y: axis}
+    U+00D7: {anchor: center, y: axis}
+    U+00F7: {anchor: center, y: axis}
+    U+003D: {anchor: center, y: axis}
+    U+00B1: {anchor: center, y: axis}
+    U+2260: {anchor: center, y: axis}
+    U+003E: {anchor: center, y: axis}
+    U+2264: {anchor: center, y: axis}
+    U+2265: {anchor: center, y: axis}
+    U+2192: {anchor: center, y: axis}
+    U+2194: {anchor: center, y: axis}
+    U+2190: {anchor: center, y: axis}
+    U+221E: {anchor: center, y: axis}
+    U+03B8: {anchor: bottom, y: 0.0}
+  # 반전으로 만드는 기호는 원본과 같은 크기·위치를 쓴다
+  mirror_of: {U+0029: U+0028, U+005D: U+005B, U+007D: U+007B, U+003E: U+003C}
+  # 조합 비율
+  bar_len: 0.68           # =, ÷, ± 의 막대 길이 / H
+  plus_len: 0.62          # + 의 막대 길이 / H
+  times_size: 0.75        # × 상자 너비 / H
+  eq_gap: 0.30            # = 두 막대 중심 간격 / H
+  eq_low_len: 0.95        # = 아래 막대 길이 / 위 막대 (아래는 좌우 뒤집어 복사본처럼 안 보이게)
+  pm_gap: 0.22            # ± 의 + 아래 끝과 − 사이 간격 / H
+  div_gap: 0.28           # ÷ 막대 중심과 점 중심 사이 / H
+  period_diam: 2.2        # . 점 지름 / T (사용자 획 굵기)
+  comma_tail: 0.25        # , 꼬리 길이 / H
+  comma_angle: 65.0       # , 꼬리 각도 (가로 기준, 도. 클수록 세움)
+  comma_shift: 0.25       # , 꼬리를 점 가운데에서 왼쪽으로 밀어 붙이는 정도 / 점 지름
+  dot_diam: 1.3           # ÷ 점 지름 / T (사용자 획 굵기)
+  ne_angle: 60.0          # ≠ 빗금 각도 (가로 기준, 도)
+  ne_len: 1.5             # ≠ 빗금의 세로 길이 / = 의 높이
+  le_height: 0.55         # ≤ ≥ 의 < > 높이 / H
+  le_bar: 0.55            # ≤ ≥ 의 아래 막대 길이 / H (< 보다 짧으면 < 너비)
+  le_gap: 0.22            # ≤ ≥ 의 < 아래 끝과 − 사이 간격 / H
+  arrow_len: 0.9          # → 막대 길이 / H
+  head_size: 0.5          # 화살촉 높이 / 막대 길이
+  theta_bar: 0.8          # θ 가로 막대 길이 / 0 의 너비
+  inf_w: 0.85             # ∞ 너비 / H
+  inf_h: 0.45             # ∞ 높이 / H
+  rethick_min: 0.12       # 입력 기호 크기를 이 비율보다 많이 바꾸면 굵기를 사용자 굵기로 다시 그림
+  slant_cap: 0.35         # 반전 기호 기울기 한도 (약 19도)
+  slant_gain: 1.0         # 반전 뒤 다시 주는 기울기 배율 (0=세움, 1=원래대로)
+  vbar_slant: 0.5         # + ± 의 세로 막대에 주는 사용자 기울기 배율
+  level_min_deg: 3.0      # − 가 이 각도보다 기울었으면 조합용 막대는 수평으로 돌려서 쓴다
+
+formula:                 # 수식 예시(생성 기호 + 사용자 숫자를 이어 붙임). 영문자는 입력이 없어 숫자로 대신함
+  gap: 7                 # 글자와 글자 사이 잉크 간격(px)
+  space: 26              # 띄어쓰기 너비(px)
+  examples: ["3 × 4 = 12", "2 ≤ 5", "(1 + 2) ÷ 3", "3 → ∞", "√9 ≠ 2", "5 − 3 ≥ 1", "θ = π", "7 ± 1 > 0"]
+
+tune:
+  skip_stats: [U+221A]    # √ 는 CROHME 에서 수식 전체를 덮는 부호라 단독 기호 크기 통계로 못 씀 -> 손으로 정한 fit/place 유지
+  min_n_le: 20            # ≤ ≥ 크기 통계를 쓰려면 CROHME 진짜 기호가 이만큼은 있어야 함 (없으면 le_height·le_gap 기본값)
+  plus_over_bar: 0.95     # + 막대 길이 = 튜닝된 bar_len x 이 값 (CROHME 에 + 가 없어 유도)
+
+# ---- tuned (자동 생성: tune_crohme.py) ----
+tuned:
+  axis: 0.5
+  bar_len: 0.65
+  eq_gap: 0.25
+  eq_low_len: 0.8
+  fit:
+    U+0028:
+      ratio: 1.2
+      tol: 0.1
+    U+003C:
+      ratio: 0.657
+      tol: 0.109
+    U+005B:
+      ratio: 1.2
+      tol: 0.1
+    U+007B:
+      ratio: 1.2
+      tol: 0.1
+    U+007C:
+      ratio: 1.2
+      tol: 0.1
+    U+03A3:
+      ratio: 0.957
+      tol: 0.127
+    U+03C0:
+      ratio: 0.714
+      tol: 0.191
+    U+2212:
+      ratio: 0.657
+      tol: 0.1
+    U+222B:
+      ratio: 1.186
+      tol: 0.1
+  inf_h: 0.643
+  inf_w: 1.229
+  place:
+    U+0028:
+      y: 0.593
+    U+003C:
+      y: 0.521
+    U+003D:
+      y: 0.5
+    U+005B:
+      y: 0.593
+    U+007B:
+      y: 0.593
+    U+007C:
+      y: 0.593
+    U+03A3:
+      y: 0.0
+    U+03C0:
+      y: 0.0
+    U+2212:
+      y: 0.5
+    U+221E:
+      y: 0.507
+    U+222B:
+      y: 0.586
+    U+2264:
+      y: 0.546
+    U+2265:
+      y: 0.55
+  plus_len: 0.617
+  slant_cap: 0.35
+  slant_gain: 0.0

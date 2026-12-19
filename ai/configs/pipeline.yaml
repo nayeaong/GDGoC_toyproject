@@ -1,0 +1,13 @@
+# run_job.py 설정: 진행률 구간, 버킷·버전 이름, 감시 주기
+progress:               # 전체 진행률(%) 구간. 각 단계는 자기 구간 안에서만 보고한다
+  symbols: [0, 15]
+  hangul: [15, 85]
+  ttf: [85, 100]        # 100 은 DONE 이 한 번만 보고한다 (그 전까지는 최대 99)
+db_write_min_interval_sec: 2    # 같은 상태의 진행률을 DB 에 쓰는 최소 간격(초)
+db:
+  buckets: {cells: cells, fonts: fonts, reports: reports}    # Supabase Storage 버킷 이름 (BE 코드 기준)
+  font_version: v1
+watch:
+  interval_sec: 15      # --watch: QUEUED 작업을 찾는 주기
+check:
+  model_connected: false   # 불량 칸 검사(채현님 모델)를 연결하면 true. common/validate.py 참고
