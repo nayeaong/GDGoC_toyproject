@@ -56,12 +56,6 @@ def claim(job_id):
     return bool(taken)
 
 
-def release(job_id):
-    """내가 가져간(PREPROCESSING) 작업을 QUEUED 로 되돌린다 (--check-only 가 통과했을 때)."""
-    get_client().table("font_jobs").update({"status": "QUEUED", "progress": 0}) \
-        .eq("id", int(job_id)).eq("status", "PREPROCESSING").execute()
-
-
 # ---------------------------------------------------------------- 칸 받기
 def load_cells(job):
     """Storage cells/{jobId}/U+XXXX.png 를 job.cells_dir 로 내려받고 io_local 과 같은 형식으로 읽어 돌려준다."""

@@ -12,7 +12,7 @@ GDGoC_toyproject/
 | 폴더 | 역할 |
 |---|---|
 | `run_job.py` | ★ 한 번에 처리. 진행률·`FAILED` 기록은 여기서만 관리 |
-| `common/` | `Job`, 상태값(BE 8개), 경로, 입출력(`io_local`, `io_supabase`), 검사 자리(`validate`), 글자 규격(`glyph_spec.yaml`) |
+| `common/` | `Job`, 상태값(BE 8개), 경로, 입출력(`io_local`, `io_supabase`), 글자 규격(`glyph_spec.yaml`) |
 | `hangul/` | 한글: 전처리, 자모 커버리지, DM-Font 래퍼, 생성 |
 | `symbols/` | 기호: 규칙 기반 조합 (`generate_symbols(job)`) |
 | `font/` | 글자 PNG → 벡터 → `.ttf`, 렌더링 검증 |
@@ -54,12 +54,11 @@ python run_job.py --cells <칸 폴더> --job-id demo     # 칸 폴더: U+XXXX.pn
    ```
    python run_job.py --job <job_id>        # "DB 상태를 바꿉니다. 계속할까요?" 에 y
    ```
-   - `retry_of` 가 있는 작업(다시 쓴 작업)은 불량 칸 검사 없이 바로 생성한다.
-   - `retry_of` 가 없는 작업(처음 쓴 작업)은 검사 대상이다. 검사 모델이 아직 없어 지금은 "검사 모델 미연결" 안내와 함께 검사 없이 끝까지 처리한다. 모델이 연결되면 불량 칸에서 `NEEDS_REWRITE` 로 멈춘다.
+   - 불량 칸 검사는 AI 가 하지 않는다. `QUEUED` 로 넘어온 작업은 이미 검사·재작성이 끝난 칸이라고 보고 바로 생성한다 (`retry_of` 가 있든 없든 같다).
 4. Supabase 에서 확인할 곳 (`<job_id>` 로 찾는다)
    | 위치 | 정상일 때 |
    |---|---|
-   | `font_jobs` (id) | `status = DONE`, `progress = 100`, `error_message` 비어 있음 (모델 연결 후엔 불량 칸이 있으면 `NEEDS_REWRITE` + `bad_cells`) |
+   | `font_jobs` (id) | `status = DONE`, `progress = 100`, `error_message` 비어 있음 |
    | `fonts` (`job_id`, `version = v1`) | `status = READY`, `file_path = {user_id}/<job_id>_v1.ttf` |
    | Storage `fonts` | `{user_id}/<job_id>_v1.ttf` |
    | Storage `reports` | `<job_id>.json` (단계별 시간 포함) |
@@ -67,23 +66,22 @@ python run_job.py --cells <칸 폴더> --job-id demo     # 칸 폴더: U+XXXX.pn
    실패하면 `font_jobs.status = FAILED` + `error_message`(한 줄 사유), `fonts` v1 도 `FAILED`.
 - ⚠ **한 번 처리하면 상태가 바뀌어 같은 작업을 다시 못 돌린다.** 다시 하려면 BE(나애님)에게 `QUEUED` 로 되돌려 달라고 한다. 그래서 `--dry-run` 으로 먼저 충분히 확인한다.
 - `--watch`: `QUEUED` 작업을 오래된 순으로 15초마다 찾아 처리 (Colab 용, 시작할 때 확인 한 번).
-- 옵션 요약: `--dry-run`, `--check-only`(검사만, 통과하면 `QUEUED` 로 되돌림), `--yes`(확인 생략).
+- 옵션 요약: `--dry-run`, `--yes`(확인 생략).
 
 ## 진행률·상태 (run_job.py 한 곳에서 관리)
 기호 0~15% → 한글 15~85% → .ttf 85~100%. 100% 는 `.ttf` 저장까지 끝났을 때 `DONE` 으로 **한 번만**. 진행률은 뒤로 가지 않는다. 구간은 `configs/pipeline.yaml`.
-상태: `PREPROCESSING` → `GENERATING` → `BUILDING_FONT` → `DONE` (`FAILED`, `NEEDS_REWRITE`). 허용값은 DB 제약(`backend/sql/02_ai_connect.sql`)과 같은 8개.
-단계별 시간(칸 받기 / 검사 / 기호 / 한글 / .ttf / 저장·업로드)을 실행 끝에 출력하고 `report.json` 에 남긴다. (BE 는 60분을 넘으면 실패로 본다. Windows CPU 로 약 5분.)
+상태: `PREPROCESSING` → `GENERATING` → `BUILDING_FONT` → `DONE` (`FAILED`). `NEEDS_REWRITE` 도 허용값이지만 AI 는 쓰지 않는다. 허용값은 DB 제약(`backend/sql/02_ai_connect.sql`)과 같은 8개.
+단계별 시간(칸 받기 / 기호 / 한글 / .ttf / 저장·업로드)을 실행 끝에 출력하고 `report.json` 에 남긴다. (BE 는 60분을 넘으면 실패로 본다. Windows CPU 로 약 5분.)
 
-## 불량 칸 검사 (채현님 모델 자리)
-`common/validate.py` 의 `validate_cells()` 에 모델을 연결하고 `configs/pipeline.yaml` 의 `check.model_connected` 를 `true` 로 바꾼다. 반환 형식은 `[{"codepoint": "U+B9CE", "reason": "faint"}]`. 연결 전에는 검사 없이 진행한다고 안내만 출력한다. `retry_of` 가 있는 작업은 항상 검사를 건너뛴다.
+## 불량 칸 검사
+AI 쪽에서는 하지 않는다. 사용자 템플릿 등록 직후 BE·검사 모델(채현님)이 불량 칸을 찾아 재작성을 요구하고(`NEEDS_REWRITE`), 재작성까지 끝난 칸만 `QUEUED` 로 AI 에 넘어온다. AI 는 받은 칸을 그대로 쓴다.
 
 ## 입출력 규칙
 - 칸 이름·dict 키는 BE 형식 `U+XXXX`(대문자 16진수). 글자 이미지는 DM-Font 형식(128×128, 흰 배경 255 / 검은 글씨 0).
-- `font_jobs` 는 `status`, `progress`, `bad_cells`, `error_message` 만 바꾼다 (나머지는 BE 담당). `fonts` v1 행은 BE 가 만들어 두므로 `READY` 로 바꾸기만 한다.
+- `font_jobs` 는 `status`, `progress`, `error_message` 만 바꾼다 (나머지는 BE 담당). `fonts` v1 행은 BE 가 만들어 두므로 `READY` 로 바꾸기만 한다.
 - 버킷: `cells/{jobId}/U+XXXX.png`, `fonts/{user_id}/{jobId}_v1.ttf`, `reports/{jobId}.json`.
 
 ## 알려진 한계
 - 참조 40자에 없는 자모가 들어간 한글은 만들 수 없다 (`report.json` 의 `missing_chars`). 새 템플릿 40자는 모든 자모를 덮도록 골랐다.
 - 폰트에는 한글 2,350자(KS X 1001)와 기호만 들어간다. `x` `f` `²` 같은 영문·위첨자는 BE 가 따로 처리한다.
-- 불량 칸 검사(`NEEDS_REWRITE`)는 모델 연결 전까지 동작하지 않는다.
 - 이 폴더의 `run_job.py` 의 Supabase 경로는 가짜 클라이언트로만 시험했다. 실제 DB 실행은 처음이다.

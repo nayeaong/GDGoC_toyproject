@@ -56,7 +56,7 @@ class FakeDB:
     def font(s): return s.tables["fonts"][0]
 
 
-def install(db, fail_at=None, bad=None):
+def install(db, fail_at=None):
     """가짜 DB 와 무거운 단계(기호·한글·.ttf)를 가벼운 대역으로 바꾼다."""
     io_supabase._client = db
     status.set_sink(None)
@@ -68,7 +68,6 @@ def install(db, fail_at=None, bad=None):
         prog.at("GENERATING", "hangul", 1.0); return {"glyphs_total": 1}
     def ttf(hdir, sdir, path): Path(path).parent.mkdir(parents=True, exist_ok=True); Path(path).write_bytes(b"TTF"); return Path(path)
     run_job.do_symbols, run_job.do_hangul, run_job.do_ttf = sym, han, ttf
-    run_job.validate_cells = lambda job, cells: bad or []
 
 
 def job_writes(db): return [v for t, v in db.writes if t == "font_jobs"]
@@ -108,20 +107,9 @@ def test_not_queued_is_not_touched():
     assert run_job.main(["--job", "16", "--yes"]) == 1 and db.writes == []
 
 
-def test_first_time_job_runs_without_check_model():
+def test_first_time_job_runs_to_done():
     db = FakeDB(retry_of=None); install(db)
-    assert run_job.main(["--job", "16", "--yes"]) == 0 and db.job()["status"] == "DONE"   # 검사 모델 없어도 끝까지
-
-
-def test_retry_of_skips_real_check():
-    """진짜 validate_cells: retry_of 가 있으면 검사 모델을 부르지 않고 [] (바로 생성), 없으면 검사 자리를 지난다."""
-    from common import validate
-    j = types.SimpleNamespace(retry_of=15)
-    assert validate.validate_cells(j, {"U+AC00": 1}) == []
-    called = []
-    run_job.validate_cells = lambda job, c: called.append(1) or []     # 처음 쓴 작업은 검사 함수가 불린다
-    db = FakeDB(retry_of=None); install(db); run_job.validate_cells = lambda job, c: called.append(1) or []
-    run_job.main(["--job", "16", "--yes"]); assert called
+    assert run_job.main(["--job", "16", "--yes"]) == 0 and db.job()["status"] == "DONE"   # retry_of 없는 처음 쓴 작업도 끝까지 (검사는 AI 앞단에서 끝남)
 
 
 def test_timing_is_printed_and_reported(capsys=None):
@@ -131,19 +119,6 @@ def test_timing_is_printed_and_reported(capsys=None):
         run_job.main(["--job", "16", "--yes"])
     assert "단계별 시간(초)" in buf.getvalue() and "전체" in buf.getvalue()
     rep = json.loads(db.files["reports"]["16.json"]); assert "전체" in rep["seconds"]
-
-
-def test_check_only_bad_cells_needs_rewrite():
-    db = FakeDB(retry_of=None); install(db, bad=[{"codepoint": "U+B9CE", "reason": "faint"}])
-    assert run_job.main(["--job", "16", "--check-only", "--yes"]) == 0
-    assert db.job()["status"] == "NEEDS_REWRITE" and db.job()["bad_cells"] == [{"codepoint": "U+B9CE", "reason": "faint"}]
-    assert "fonts" not in db.files and db.font()["status"] == "PENDING"       # 생성·업로드 없음
-
-
-def test_check_only_pass_returns_to_queued():
-    db = FakeDB(retry_of=None); install(db)
-    assert run_job.main(["--job", "16", "--check-only", "--yes"]) == 0
-    assert db.job()["status"] == "QUEUED" and "fonts" not in db.files
 
 
 def test_status_rejects_unknown_value():

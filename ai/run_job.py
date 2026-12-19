@@ -1,10 +1,9 @@
-"""작업 하나를 끝까지 처리한다: 칸 받기 -> (불량 칸 검사) -> 기호 -> 한글 -> .ttf(한글+기호) -> 저장.
+"""작업 하나를 끝까지 처리한다: 칸 받기 -> 기호 -> 한글 -> .ttf(한글+기호) -> 저장.
 진행률과 FAILED 기록은 이 파일에서만 관리한다 (기호·한글 코드는 자기 구간 안에서만 알린다).
 
   python run_job.py --cells <칸 폴더> [--job-id 99]    로컬 폴더로 실행 (DB·네트워크 없음)
   python run_job.py --job 16 --dry-run                 Storage 에서 칸만 받아 로컬에서 끝까지 (DB·Storage 에 아무것도 안 씀)
   python run_job.py --job 16                           실제 처리 + 업로드 + 상태 기록 (실행 전 확인을 받는다)
-  python run_job.py --job 17 --check-only              불량 칸 검사 단계에서 멈춤
   python run_job.py --watch                            QUEUED 작업을 오래된 순으로 계속 처리 (Colab 용)
 """
 import argparse
@@ -22,7 +21,6 @@ from common.errors import JobError
 from common.job import Job
 from common.paths import load_paths, load_pipeline
 from common.status import report_status, set_sink
-from common.validate import validate_cells
 
 HANGUL = (0xAC00, 0xD7A3)
 
@@ -103,26 +101,7 @@ def process(job, db, args, cfg):
         hcells = {k: v for k, v in cells.items() if HANGUL[0] <= int(k[2:], 16) <= HANGUL[1]}
         print(f"칸 {len(cells)}개 (한글 {len(hcells)}개)")
 
-        # 2. 불량 칸 검사 (채현님 모델 자리). retry_of 가 있으면 건너뛴다
-        t = time.time()
-        if job.retry_of is not None:
-            print(f"retry_of={job.retry_of} -> 불량 칸 검사 건너뜀")
-        elif not cfg["check"]["model_connected"]:
-            print("검사 모델 미연결 -> 불량 칸 검사 없이 진행")
-        bad = validate_cells(job, hcells)
-        T["검사"] = time.time() - t
-        if bad:
-            print(f"불량 칸 {len(bad)}개 -> NEEDS_REWRITE:", bad)
-            if db:
-                report_status(job, "NEEDS_REWRITE", 20, bad_cells=bad)
-            return 0
-        if args.check_only:
-            print("검사 통과" + ("" if cfg["check"]["model_connected"] else " (검사 모델이 아직 연결되지 않아 실제로는 검사하지 않음)"))
-            if db:
-                db_release(db, job)
-            return 0
-
-        # 3~5. 기호 -> 한글 -> .ttf
+        # 2~4. 기호 -> 한글 -> .ttf
         stage, t = "PREPROCESSING", time.time()
         sreport = do_symbols(job, sdir, prog)
         T["기호 생성"] = time.time() - t
@@ -157,12 +136,6 @@ def process(job, db, args, cfg):
         if db:
             fail(db, job, prog.pct, reason)
         return 1
-
-
-def db_release(db, job):
-    """검사만 하고 멈출 때 가져간 작업을 QUEUED 로 되돌린다."""
-    db.release(job.job_id)
-    print(f"[{job.job_id}] QUEUED 로 되돌림")
 
 
 def fail(db, job, pct, reason):
@@ -244,7 +217,6 @@ def main(argv=None):
     ap.add_argument("--cells", type=Path, help="로컬 칸 폴더 (DB 없이 실행)")
     ap.add_argument("--job-id", default="local", help="로컬 실행 때 쓸 작업 이름")
     ap.add_argument("--dry-run", action="store_true", help="칸만 받고 DB·Storage 에 쓰지 않음")
-    ap.add_argument("--check-only", action="store_true", help="불량 칸 검사 단계에서 멈춤")
     ap.add_argument("--watch", action="store_true", help="QUEUED 작업을 계속 처리")
     ap.add_argument("--yes", action="store_true", help="확인 질문 건너뛰기")
     args = ap.parse_args(argv)

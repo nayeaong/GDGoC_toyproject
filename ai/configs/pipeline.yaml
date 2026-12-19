@@ -9,5 +9,3 @@ db:
   font_version: v1
 watch:
   interval_sec: 15      # --watch: QUEUED 작업을 찾는 주기
-check:
-  model_connected: false   # 불량 칸 검사(채현님 모델)를 연결하면 true. common/validate.py 참고

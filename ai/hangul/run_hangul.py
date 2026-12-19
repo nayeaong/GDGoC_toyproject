@@ -15,7 +15,6 @@ from common import io_local
 from common.errors import JobError
 from common.job import Job
 from common.status import report_status
-from common.validate import validate_cells
 from hangul.generate import DMFontGenerator, load_config
 from hangul.jamo import coverage, ks2350, split_targets
 from hangul.preprocess import normalize_cell
@@ -44,7 +43,6 @@ def run(job, cfg, gen=None, build_font=False, symbols_dir=None, on_progress=None
     raw = hangul_cells(io.load_cells(job))
     if not raw:
         raise JobError("한글 칸이 하나도 없음", "PREPROCESSING")
-    bad = validate_cells_for(job, raw)
     refs = {}
     for ch, g in raw.items():
         a = normalize_cell(g, cfg)
@@ -91,7 +89,7 @@ def run(job, cfg, gen=None, build_font=False, symbols_dir=None, on_progress=None
         "glyphs_total": len(final), "generated": len(gen_out), "from_ref": len(final) - len(gen_out),
         "missing_count": len(missing_chars), "missing_chars": "".join(missing_chars),
         "missing_jamo": sorted(f"{k}:{v}" for k, v in missing),
-        "bad_cells": bad, "warnings": warns, "bottom_median": float(np.median(bottoms)) if bottoms else None,
+        "warnings": warns, "bottom_median": float(np.median(bottoms)) if bottoms else None,
         "seconds": T,
     }
     if build_font:
@@ -104,11 +102,6 @@ def run(job, cfg, gen=None, build_font=False, symbols_dir=None, on_progress=None
     T["total"] = round(time.time() - t0, 2)
     io.save_report(job, report)
     return report
-
-
-def validate_cells_for(job, raw):
-    """한글 칸 {글자: 이미지} 를 common.validate 형식({'U+XXXX': 이미지})으로 넘겨 불량 칸 목록을 받는다."""
-    return validate_cells(job, {f"U+{ord(c):04X}": a for c, a in raw.items()})
 
 
 if __name__ == "__main__":
