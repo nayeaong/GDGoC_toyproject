@@ -5,7 +5,7 @@
 양식에 손글씨를 한 번 써서 올리면 내 글씨체 폰트가 만들어지고, 타자로 친 글과 수식을 내 손글씨 PDF로 바꿔 줌
 
 - 서비스 : https://seuksak-blond.vercel.app
-- API 문서 : https://gdgoc-handwriting.onrender.com/docs
+- 서버 : https://gdgoc-handwriting.onrender.com
 - 시연 영상 : (링크 추가 예정)
 
 ## 주요 기능
