@@ -10,7 +10,10 @@ app = FastAPI(title="손글씨 변환 서비스 API")
 # CORS -> 프론트 주소에서 우리 api 부를 수 있게 허락 (프론트 주소 바뀌면 여기 추가)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://localhost:5173"],  # 허락할 프론트 주소
+    allow_origins=[
+        "http://localhost:3000", "http://localhost:5173",  # 로컬
+        "https://seuksak-blond.vercel.app",  # 프론트 배포 (Vercel)
+    ],
     allow_methods=["*"],  # GET, POST, PUT, DELETE 다
     allow_headers=["*"],  # Authorization 헤더 포함
     expose_headers=["Content-Disposition"],  # PDF 파일 이름 프론트가 읽을 수 있게

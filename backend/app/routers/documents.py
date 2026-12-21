@@ -36,6 +36,10 @@ class MoveBody(BaseModel):
     folderId: int | None  # null이면 폴더에서 빼기
 
 
+class FavoriteBody(BaseModel):
+    favorite: bool  # true 즐겨찾기, false 해제
+
+
 def get_my_document(document_id: int, user_id: str) -> dict:
     # 문서 하나 찾고 -> 없으면 404, 남의 거면 403
     result = supabase.table("documents").select("*").eq("id", document_id).execute()
@@ -71,13 +75,14 @@ def create_document(body: NewDocumentBody, user_id: str = Depends(get_current_us
 def list_documents(user_id: str = Depends(get_current_user)):
     result = (
         supabase.table("documents")
-        .select("id, title, folder_id, updated_at")
+        .select("id, title, folder_id, is_favorite, updated_at")
         .eq("user_id", user_id)
         .order("updated_at", desc=True)
         .execute()
     )
     return [
-        {"documentId": d["id"], "title": d["title"], "folderId": d["folder_id"], "updatedAt": d["updated_at"]}
+        {"documentId": d["id"], "title": d["title"], "folderId": d["folder_id"],
+         "favorite": d["is_favorite"], "updatedAt": d["updated_at"]}
         for d in result.data
     ]
 
@@ -116,6 +121,14 @@ def move_document(document_id: int, body: MoveBody, user_id: str = Depends(get_c
         get_my_folder(body.folderId, user_id)
     supabase.table("documents").update({"folder_id": body.folderId}).eq("id", document_id).execute()
     return {"documentId": document_id, "folderId": body.folderId}
+
+
+# 9-2. 즐겨찾기 켜기 · 끄기 -> 수정 시각은 안 바꿈 (목록 순서 그대로)
+@router.put("/documents/{document_id}/favorite")
+def set_favorite(document_id: int, body: FavoriteBody, user_id: str = Depends(get_current_user)):
+    get_my_document(document_id, user_id)
+    supabase.table("documents").update({"is_favorite": body.favorite}).eq("id", document_id).execute()
+    return {"documentId": document_id, "favorite": body.favorite}
 
 
 # 10. 문서 삭제 -> 204 (응답 본문 없음)
