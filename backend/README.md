@@ -3,7 +3,6 @@
 손글씨 양식을 칸별로 잘라 AI에 넘기고, 완성된 손글씨 폰트로 PDF를 만드는 서버
 
 - 서버 : https://gdgoc-handwriting.onrender.com
-- API 문서 : https://gdgoc-handwriting.onrender.com/docs
 - 프론트 : https://seuksak-blond.vercel.app
 
 ## 기술 스택
