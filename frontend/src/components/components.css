@@ -451,3 +451,47 @@
   font: var(--text-sm);
   padding: 4px;
 }
+
+/* 사진에서 불러오기: 읽은 글자 확인 */
+.photo-review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(720px, 100%);
+  max-height: 100%;
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  background: #fff;
+  color: var(--gray);
+  text-align: left;
+}
+
+.photo-review h2,
+.photo-review p {
+  margin: 0;
+}
+
+.photo-review h2 {
+  font: var(--text-lg);
+}
+
+.photo-review p {
+  font: var(--text-sm);
+}
+
+.photo-review textarea {
+  height: 360px;
+  min-height: 120px;
+  padding: var(--space-2);
+  border: 1px solid var(--btn-border);
+  border-radius: var(--radius);
+  font: var(--text-sm);
+  color: #111;
+  resize: none;
+}
+
+.photo-review__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}

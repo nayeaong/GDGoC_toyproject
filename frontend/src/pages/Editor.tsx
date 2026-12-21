@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, fontUrl, formatKST, type Background, type DocumentDetail, type DocumentSettings, type Font } from '../api'
 import { AppBar, BackButton } from '../components/AppBar'
-import { useSoonToast } from '../components/SoonToast'
+import { usePhotoImport } from '../components/PhotoImport'
 import { Paper } from '../components/Paper'
 import { FontJobBanner } from '../fontJob'
 import iconDownload from '../assets/icon-download.svg'
@@ -19,6 +19,8 @@ import colorBlack from '../assets/color-black.svg'
 import colorRedOn from '../assets/color-red-on.svg'
 import colorBlueOn from '../assets/color-blue-on.svg'
 import './pages.css'
+
+const DocView = lazy(() => import('../components/DocView')) // KaTeX 가 커서 필요할 때만 받음
 
 type Sym = { label: string; insert: string; title: string }
 
@@ -156,11 +158,11 @@ export default function Editor() {
   const [morePage, setMorePage] = useState(0)
   const moreRef = useRef<HTMLDivElement>(null)
   const [exporting, setExporting] = useState(false) // Figma 12/16 export 화면
+  const [preview, setPreview] = useState(false) // 수식·색을 PDF 모양으로 보기
   const [unit, setUnit] = useState(1)
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved')
   const [loadError, setLoadError] = useState<string | null>(null)
   const [savedAt, setSavedAt] = useState<string | null>(null)
-  const soon = useSoonToast()
   const [caretColor, setCaretColor] = useState<TextColor>('black')
 
   // ---------- 불러오기 ----------
@@ -240,6 +242,14 @@ export default function Editor() {
       el.setSelectionRange(pos, pos)
     })
   }
+
+  // ---------- 사진에서 불러오기: 커서 자리에 넣기 ----------
+  const photo = usePhotoImport((text) => {
+    if (!doc) return
+    const s = textRef.current?.selectionStart ?? doc.content.length // 미리보기 중이면 맨 뒤에
+    const e = textRef.current?.selectionEnd ?? s
+    patch({ content: doc.content.slice(0, s) + text + doc.content.slice(e) })
+  }, '본문에 넣기')
 
   // ---------- 글자 색 ----------
   const syncCaretColor = () => {
@@ -328,6 +338,16 @@ export default function Editor() {
     lineHeight: `${u(L)}px`,
     letterSpacing: `${u(s.letterSpacing)}px`,
   }
+  // 보기 전용은 용지 맨 위부터 (첫 줄의 높은 수식이 잘리지 않게)
+  const viewStyle = {
+    ...fontStyle,
+    left: u(SIDE),
+    width: u(595 - SIDE * 2),
+    top: 0,
+    height: u(842 - BOTTOM),
+    paddingTop: Math.max(0, top),
+    '--hand': fontFamily ? `'${fontFamily}'` : 'KaTeX_Main',
+  } as CSSProperties
   const textStyle = {
     ...fontStyle,
     left: u(SIDE),
@@ -343,6 +363,11 @@ export default function Editor() {
       <div ref={probeRef} className="editor__probe" style={fontStyle} aria-hidden="true">
         <span />
       </div>
+      {exporting || preview ? (
+        <Suspense fallback={null}>
+          <DocView content={doc.content} style={viewStyle} base={base ?? u(L) * 0.75} line={u(L)} />
+        </Suspense>
+      ) : (
       <textarea
         ref={textRef}
         className="editor__text"
@@ -350,11 +375,11 @@ export default function Editor() {
         value={doc.content}
         onChange={(e) => patch({ content: e.target.value })}
         onSelect={syncCaretColor}
-        readOnly={exporting}
         placeholder="여기에 과제를 작성하세요. 수식은 위 버튼이나 $...$ 로 입력해요."
         spellCheck={false}
         aria-label="본문"
       />
+      )}
     </Paper>
   )
 
@@ -363,7 +388,7 @@ export default function Editor() {
   }
 
   const symBtn = (b: Sym) => (
-    <button key={b.label} className="sym-btn" onClick={() => insert(b.insert)} title={b.title}>
+    <button key={b.label} className="sym-btn" disabled={preview} onClick={() => insert(b.insert)} title={b.title}>
       {b.label}
     </button>
   )
@@ -388,8 +413,10 @@ export default function Editor() {
         }
         right={
           <>
-            {/* OCR(사진 → 글자) API 는 아직 없음 */}
-            <button className="btn btn--outline" onClick={soon.show}>
+            <button className="btn btn--outline" aria-pressed={preview} onClick={() => { setMoreOpen(false); setPreview((v) => !v) }}>
+              {preview ? '편집하기' : '미리보기'}
+            </button>
+            <button className="btn btn--outline" onClick={photo.open}>
               사진에서 불러오기
             </button>
             <button className="btn btn--yellow" onClick={() => setExporting(true)}>내보내기</button>
@@ -423,6 +450,7 @@ export default function Editor() {
         <div className="editor__more" ref={moreRef}>
           <button
             className="square-tool"
+            disabled={preview}
             aria-pressed={moreOpen}
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen((v) => !v)}
@@ -455,6 +483,7 @@ export default function Editor() {
             <button
               key={c.value}
               className="color-dot"
+              disabled={preview}
               aria-pressed={caretColor === c.value}
               aria-label={c.label}
               title={`${c.label} (글자를 고르고 누르세요)`}
@@ -515,7 +544,7 @@ export default function Editor() {
         )}
       </div>
 
-      {soon.toast}
+      {photo.element}
     </div>
   )
 }

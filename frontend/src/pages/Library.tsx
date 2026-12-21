@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom'
 import { api, DEFAULT_SETTINGS, type DocumentSummary, type Folder } from '../api'
 import { signOut } from '../auth'
 import { FontJobBanner, isRunning, useFontJob } from '../fontJob'
-import { TrashIcon } from '../components/icons'
+import { StarIcon, TrashIcon } from '../components/icons'
 import { Paper } from '../components/Paper'
-import { useSoonToast } from '../components/SoonToast'
+import { usePhotoImport } from '../components/PhotoImport'
+import { useFavorites } from '../favorites'
 import iconPlus from '../assets/icon-plus.svg'
 import iconSearch from '../assets/icon-search.svg'
 import iconSetting from '../assets/icon-setting.svg'
@@ -24,14 +25,14 @@ export default function Library() {
   const navigate = useNavigate()
   const [docs, setDocs] = useState<DocumentSummary[] | null>(null)
   const [folders, setFolders] = useState<Folder[]>([])
-  const [current, setCurrent] = useState<number | null>(null) // null = 전체 문서
+  const [current, setCurrent] = useState<number | 'favorite' | null>(null) // null = 전체 문서, 숫자 = 폴더
   const [popup, setPopup] = useState<Popup>(null)
   const popupRef = useRef<HTMLDivElement>(null)
   const [naming, setNaming] = useState<Naming>(null)
   const [nameDraft, setNameDraft] = useState('')
   const [hasFont, setHasFont] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const soon = useSoonToast()
+  const favorites = useFavorites()
   const [creating, setCreating] = useState(false)
   const [slow, setSlow] = useState(false)
   const [menu, setMenu] = useState<Menu>(null)
@@ -52,7 +53,7 @@ export default function Library() {
       setDocs(list)
       setHasFont(font !== null)
       setFolders(folderList)
-      setCurrent((c) => (c !== null && !folderList.some((f) => f.folderId === c) ? null : c))
+      setCurrent((c) => (typeof c === 'number' && !folderList.some((f) => f.folderId === c) ? null : c))
     } catch (e) {
       setError(e instanceof Error ? e.message : '문서를 불러오지 못했어요')
       setDocs([])
@@ -91,7 +92,7 @@ export default function Library() {
   }, [popup])
 
   // 플로우차트: 내 손글씨 없으면 → 손글씨 등록 / 있으면 → 새 문서 작성
-  const createDocument = async () => {
+  const createDocument = async (content = '') => {
     setMenu(null)
     if (!hasFont) {
       navigate('/register')
@@ -102,9 +103,9 @@ export default function Library() {
       const font = await api.getFont()
       const { documentId } = await api.createDocument({
         title: '제목 없는 문서',
-        content: '',
+        content,
         settings: { ...DEFAULT_SETTINGS, fontId: font?.jobId ?? null },
-        folderId: current, // 폴더를 보고 있으면 그 폴더 안에
+        folderId: current === 'favorite' ? null : current, // 폴더를 보고 있으면 그 폴더 안에
       })
       navigate(`/editor/${documentId}`)
     } catch (e) {
@@ -113,10 +114,12 @@ export default function Library() {
     }
   }
 
-  // OCR(사진 → 글자) API 는 아직 없음
+  // 사진 속 글자로 새 문서 만들기 (내 손글씨가 없으면 새 문서와 똑같이 등록 먼저)
+  const photo = usePhotoImport(createDocument, '새 문서 만들기')
   const importPhoto = () => {
     setMenu(null)
-    soon.show()
+    if (hasFont) photo.open()
+    else navigate('/register')
   }
 
   const remove = async (doc: DocumentSummary) => {
@@ -124,6 +127,7 @@ export default function Library() {
     try {
       await api.deleteDocument(doc.documentId)
       setDocs((prev) => prev?.filter((d) => d.documentId !== doc.documentId) ?? null)
+      favorites.set(doc.documentId, false)
     } catch (e) {
       setError(e instanceof Error ? e.message : '삭제하지 못했어요')
     }
@@ -211,7 +215,11 @@ export default function Library() {
 
   const q = query?.trim().toLowerCase() ?? ''
   const shown =
-    docs?.filter((d) => (current === null || d.folderId === current) && d.title.toLowerCase().includes(q)) ?? null
+    docs?.filter(
+      (d) =>
+        (current === null || (current === 'favorite' ? favorites.has(d.documentId) : d.folderId === current)) &&
+        d.title.toLowerCase().includes(q),
+    ) ?? null
   // 문서도 폴더도 없을 때만 Figma library_empty (왼쪽 패널 없음)
   const empty = docs?.length === 0 && folders.length === 0 && !error
 
@@ -229,6 +237,18 @@ export default function Library() {
                   <img src={iconFile} alt="" />
                 </span>
                 전체 문서
+              </button>
+            </li>
+            <li>
+              <button
+                className="library__nav-item"
+                aria-current={current === 'favorite' ? 'page' : undefined}
+                onClick={() => setCurrent('favorite')}
+              >
+                <span className="library__nav-icon" aria-hidden="true">
+                  <StarIcon />
+                </span>
+                즐겨찾기
               </button>
             </li>
           </ul>
@@ -321,7 +341,7 @@ export default function Library() {
               </button>
               {menu === 'new' && (
                 <div className="drop-menu" role="menu">
-                  <button role="menuitem" onClick={createDocument}>새 문서 만들기</button>
+                  <button role="menuitem" onClick={() => createDocument()}>새 문서 만들기</button>
                   <button role="menuitem" onClick={importPhoto}>사진에서 불러오기</button>
                 </div>
               )}
@@ -382,6 +402,15 @@ export default function Library() {
                   </span>
                   <span className="doc-card__title">{doc.title}</span>
                 </button>
+                <button
+                  className="doc-card__tool doc-card__star"
+                  onClick={() => favorites.set(doc.documentId, !favorites.has(doc.documentId))}
+                  aria-label={`${doc.title} 즐겨찾기`}
+                  aria-pressed={favorites.has(doc.documentId)}
+                  title="즐겨찾기"
+                >
+                  <StarIcon filled={favorites.has(doc.documentId)} />
+                </button>
                 <div className="doc-card__tools">
                   <div className="library__menu-anchor" ref={popup?.kind === 'move' && popup.id === doc.documentId ? popupRef : undefined}>
                     <button
@@ -420,13 +449,15 @@ export default function Library() {
             {shown?.length === 0 &&
               (q ? (
                 <p className="library__hint">‘{query}’ 제목의 문서가 없어요.</p>
+              ) : current === 'favorite' ? (
+                <p className="library__hint">즐겨찾기한 문서가 없어요. 문서 카드의 별을 눌러 추가해 보세요.</p>
               ) : (
                 <p className="library__hint">이 폴더에 문서가 없어요. + 버튼으로 새 문서를 만들어보세요.</p>
               ))}
           </div>
         )}
       </main>
-      {soon.toast}
+      {photo.element}
     </div>
   )
 }

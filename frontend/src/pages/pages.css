@@ -454,6 +454,25 @@
   color: var(--gray);
 }
 
+/* 즐겨찾기: 켜진 별은 항상, 꺼진 별은 올렸을 때만 */
+.doc-card__star {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--space-1);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.doc-card__star[aria-pressed='true'] {
+  color: var(--yellow);
+}
+
+.doc-card:hover .doc-card__star,
+.doc-card__star:focus-visible,
+.doc-card__star[aria-pressed='true'] {
+  opacity: 1;
+}
+
 .doc-card__tool:hover {
   background: var(--outline-hover);
 }
@@ -464,6 +483,7 @@
 }
 
 @media (hover: none) {
+  .doc-card__star,
   .doc-card__tools {
     opacity: 1;
   }
@@ -919,6 +939,46 @@
   height: 0;
 }
 
+/* 수식·색을 그린 본문 — pdf_maker.py 의 .doc · .imath · .dmath 와 같은 규칙 */
+.doc-view {
+  position: absolute;
+  overflow-y: auto;
+  scrollbar-width: none; /* 스크롤바가 폭을 먹으면 PDF 와 줄바꿈이 달라짐 */
+  color: #111;
+  white-space: pre-wrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.doc-view .imath {
+  display: inline-block;
+  position: relative;
+  height: 0;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.doc-view .dmath {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: normal;
+}
+
+.doc-view .dmath .katex-display {
+  margin: 0;
+}
+
+.doc-view .katex {
+  font-family: var(--hand), KaTeX_Main, serif;
+}
+
+.doc-view__probe {
+  display: inline-block;
+  width: 0;
+  height: 0;
+}
+
 /* 위치·크기는 Editor 에서 pt 단위로 계산 (pdf_maker.py 와 같은 규칙) */
 .editor__text {
   position: absolute;
@@ -928,6 +988,8 @@
   resize: none;
   background: transparent;
   color: #111;
+  word-break: keep-all; /* PDF 와 같은 줄바꿈 */
+  overflow-wrap: anywhere;
 }
 
 /* sidepanner: 오른쪽 382px 베이지, 왼쪽 #9a9a9a 선 */
