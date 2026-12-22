@@ -1,0 +1,27 @@
+{
+ "t_low": 0.4253,
+ "t_pass": 0.0683,
+ "t_wrong": 0.0,
+ "method": "val 정상/오답 흉내(가장 헷갈리는 다른 글자) 집합, 전체 공통값",
+ "targets": {
+  "low_conf": 0.005,
+  "false_pass": 0.01,
+  "false_wrong": 0.01
+ },
+ "val_genuine": {
+  "PASS": 0.9879,
+  "WRONG_CHAR": 0.0072,
+  "LOW_CONFIDENCE": 0.005,
+  "UNREADABLE": 0.0
+ },
+ "val_impostor": {
+  "PASS": 0.0099,
+  "WRONG_CHAR": 0.9851,
+  "LOW_CONFIDENCE": 0.005,
+  "UNREADABLE": 0.0
+ },
+ "n_val": 10462,
+ "model_epoch": 18,
+ "model_val_top1": 0.9899636780730262,
+ "made": "2026-12-15 13:34"
+}

@@ -1,0 +1,16 @@
+# run_job.py 에 필요한 것 (Python 3.12 에서 시험)
+numpy
+opencv-python-headless
+Pillow
+PyYAML
+scikit-image
+fonttools
+potracer
+torch
+torchvision
+h5py
+sconf
+supabase
+python-dotenv
+# 개발·평가 도구(tools/, symbols/eval·tune)에만 필요 — 없어도 run_job.py 는 동작한다:
+#   lpips matplotlib pypdfium2 opencv-contrib-python(ArUco: 테스트 사진 자르기)

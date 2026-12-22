@@ -1,0 +1,10 @@
+# 모든 경로는 ai/ 폴더 기준 상대경로다 (절대경로도 가능). 환경변수로 덮어쓸 수 있다:
+#   AI_DMFONT_DIR, AI_DMFONT_CKPT, AI_WORK_DIR
+dmfont_dir: external/dmfont                         # clovaai/dmfont 원본 (scripts/download_models.py 가 받는다)
+ckpt: external/ckpt/korean-handwriting.pth          # 한국어 손글씨 체크포인트 (192MB)
+work_dir: work                                      # 작업별 임시·결과 폴더: work/{jobId}/{cells,symbols,hangul,out}
+
+# 개발·평가 도구(tools/) 전용. 서비스 실행(run_job.py)에는 필요 없다.
+dev_team_photos_dir: data/handwrite_font            # 팀원 템플릿 사진 (사람별 폴더)
+dev_ocr_dir: data/ocr                               # AI Hub 필기자 폴더 (143, 144, ...)
+dev_be_dir: external/be/repo/backend                # BE 저장소 backend/ (cropper.py 용, 테스트 사진 자르기만)

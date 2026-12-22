@@ -1,0 +1,497 @@
+/* ---------- 상단 바 (흰 바탕 + 아래 #9a9a9a 선, 61px) ---------- */
+.app-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 61px;
+  padding: 0 var(--space-4);
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.app-bar__title {
+  margin: 0;
+  font: var(--text-lg);
+  color: var(--gray);
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-bar__left,
+.app-bar__right {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  gap: var(--space-1);
+}
+
+.app-bar__left {
+  left: var(--space-4);
+}
+
+.app-bar__right {
+  right: var(--space-4);
+}
+
+/* Figma 12/16 web 사양: 바 160px, 위 64px 비움, 좌우 80px */
+.app-bar--tall {
+  height: 160px;
+  padding: 64px 80px 0;
+}
+
+.app-bar--tall .app-bar__title {
+  font: 600 30px/1 'Pretendard Variable', Pretendard, sans-serif;
+}
+
+.app-bar--tall .app-bar__left,
+.app-bar--tall .app-bar__right {
+  top: calc(64px + 48px); /* 아래 96px 의 가운데 */
+}
+
+.app-bar--tall .app-bar__left {
+  left: 80px;
+}
+
+.app-bar--tall .app-bar__right {
+  right: 80px;
+}
+
+/* Figma 12/16 "돌아가기" 버튼 */
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 8px 16px;
+  border: 1px solid var(--yellow);
+  border-radius: var(--radius);
+  background: #fff;
+  font: 500 20px/1 'Pretendard Variable', Pretendard, sans-serif;
+  color: var(--yellow);
+  white-space: nowrap;
+}
+
+/* Figma 12/16 toast: 아직 없는 기능 안내 */
+.soon-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 48px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+  padding: 14px 48px;
+  border-radius: var(--radius);
+  background: rgba(154, 154, 154, 0.8);
+  font: 400 20px/1.2 'Pretendard Variable', Pretendard, sans-serif;
+  color: #fff;
+  text-align: center;
+  z-index: 30;
+}
+
+/* ---------- 도구 바 (흰 바탕, 90px) ---------- */
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  height: 90px;
+  padding: 0 var(--space-4);
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.toolbar--short {
+  height: 61px;
+}
+
+.toolbar__divider {
+  width: 1px;
+  height: 24px;
+  margin: 0 var(--space-1);
+  background: var(--btn-border);
+  flex-shrink: 0;
+}
+
+.tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 6px;
+  border-radius: var(--radius);
+  font: var(--text-md);
+  color: var(--gray);
+  flex-shrink: 0;
+}
+
+/* asset 12/16: dy/dx 같은 토글 — hover 연회색, active 진회색 */
+.tool-btn:hover {
+  background: var(--gray-hover);
+}
+
+.tool-btn:active,
+.tool-btn[aria-pressed='true'] {
+  background: var(--gray2);
+  color: var(--gray);
+}
+
+.tool-btn--text {
+  padding: 0 var(--space-1);
+  font: var(--text-sm);
+  text-decoration: none;
+}
+
+.tool-btn--icon {
+  width: 36px;
+  padding: 0;
+}
+
+.tool-btn--icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* ---------- 버튼 ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius);
+  font: var(--text-md);
+  white-space: nowrap;
+}
+
+.btn--light {
+  background: #fff;
+  border: 1px solid var(--btn-border);
+  color: var(--gray);
+}
+
+/* asset 12/16: 사진에서 불러오기 · 돌아가기 — 흰 바탕 + 노란 테두리/글자 */
+.btn--outline,
+.back-btn {
+  height: 40px;
+  background: #fff;
+  border: 1px solid var(--yellow);
+  color: var(--yellow);
+}
+
+.btn--outline:hover,
+.back-btn:hover {
+  background: var(--outline-hover);
+}
+
+.btn--outline:active,
+.back-btn:active {
+  background: var(--outline-active);
+  border-color: var(--orange);
+  color: var(--orange);
+}
+
+/* asset 12/16: 내보내기 — 노란 바탕 + 흰 글자 (Medium 20) */
+.btn--yellow,
+.btn--accent {
+  background: var(--yellow);
+  border: 1px solid transparent;
+  color: #fff;
+}
+
+.btn--yellow:hover,
+.btn--accent:hover {
+  background: var(--yellow-hover);
+}
+
+.btn--yellow:active,
+.btn--accent:active {
+  background: var(--yellow-active);
+}
+
+.btn:disabled,
+.btn:disabled:hover {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.btn--gray {
+  background: var(--gray);
+  color: #fff;
+}
+
+.btn--block {
+  width: 100%;
+  height: 44px;
+  font: 600 16px/1 'Pretendard Variable', Pretendard, sans-serif;
+}
+
+/* ---------- A4 용지 ---------- */
+.paper {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 595 / 842;
+  background-color: #fff;
+  border: 1px solid var(--paper-border);
+  box-shadow: var(--paper-shadow);
+  overflow: hidden;
+  /* --unit: 1pt 가 화면에서 몇 px 인지 (Paper 컴포넌트가 계산) */
+  --cell: calc(20 * var(--unit, 1px));
+}
+
+.paper--grid {
+  background-image: linear-gradient(to right, var(--paper-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--paper-line) 1px, transparent 1px);
+  background-size: var(--cell) var(--cell);
+  background-position: calc(17.5 * var(--unit, 1px)) 0;
+}
+
+/* 줄 노트: 위쪽 80pt(타이틀 영역)는 비우고 y=80.5 부터 20pt 간격 */
+.paper--lined {
+  background-image: linear-gradient(#fff, #fff),
+    linear-gradient(to bottom, transparent calc(var(--cell) - 1px), var(--paper-line) 0);
+  background-size: 100% calc(80 * var(--unit, 1px)), 100% var(--cell);
+  background-position: 0 0, 0 1px;
+  background-repeat: no-repeat, repeat;
+}
+
+/* ---------- 전체 화면 오버레이 ---------- */
+.overlay {
+  position: fixed;
+  inset: 0; /* Figma: 상단 바까지 덮음 */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  text-align: center;
+  z-index: 10;
+}
+
+.overlay--dark {
+  background: rgba(0, 0, 0, 0.8);
+}
+
+.overlay--modal {
+  top: 0;
+}
+
+.overlay__title {
+  margin: 0;
+  font: var(--text-xl);
+}
+
+.overlay__sub {
+  margin: 0;
+  font: var(--text-md);
+}
+
+.overlay__link {
+  font: var(--text-sm);
+  color: #fff;
+  text-decoration: underline;
+}
+
+.spinner {
+  width: 72px;
+  height: 72px;
+  border: 6px solid rgba(255, 255, 255, 0.25);
+  border-top-color: var(--yellow);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.overlay__icon {
+  width: 90px;
+  height: 90px;
+}
+
+.overlay__icon--spin {
+  animation: spin 1.6s steps(8) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner,
+  .overlay__icon--spin {
+    animation-duration: 3s;
+  }
+}
+
+.btn--icon {
+  width: 44px;
+  height: 40px;
+  padding: 0;
+}
+
+.btn svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+/* Figma 12/16 handwrite_error: 제목 Medium 30 + 설명 Medium 24, 글자 Bold 32, 링크 Regular 20 */
+.overlay__head {
+  margin: 0;
+  font: 500 30px/1.2 'Pretendard Variable', Pretendard, sans-serif;
+}
+
+.overlay__head-sub {
+  margin: 0;
+  font: 500 24px/34px 'Pretendard Variable', Pretendard, sans-serif;
+}
+
+.overlay__chars {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  font: 700 32px/1.2 'Pretendard Variable', Pretendard, sans-serif;
+}
+
+.overlay__links {
+  display: flex;
+  gap: 32px;
+}
+
+.overlay--success {
+  color: var(--yellow);
+}
+
+.overlay__detail {
+  margin: 0;
+  font: var(--text-sm);
+  opacity: 0.8;
+}
+
+.overlay .overlay__link {
+  font: var(--text-md);
+}
+
+.spinner--small {
+  width: 18px;
+  height: 18px;
+  border-width: 3px;
+}
+
+.spinner--dark {
+  border-color: rgba(0, 0, 0, 0.12);
+  border-top-color: var(--yellow);
+}
+
+/* ---------- 폰트 생성 진행 띠 ---------- */
+.job-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  background: var(--beige);
+  color: var(--gray);
+  font: var(--text-sm);
+  text-decoration: none;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.job-banner__bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--yellow);
+  transition: width 0.4s;
+}
+
+/* ---------- 토스트 (완료 알림) ---------- */
+.toast {
+  position: fixed;
+  top: var(--space-2);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: calc(100% - 32px);
+  padding: 12px var(--space-2);
+  border-radius: var(--radius);
+  background: var(--gray);
+  color: var(--yellow);
+  font: var(--text-md);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+  z-index: 50;
+}
+
+.toast--error {
+  color: #fff;
+}
+
+.toast a {
+  color: #fff;
+  font: var(--text-sm);
+}
+
+.toast button {
+  color: #fff;
+  font: var(--text-sm);
+  padding: 4px;
+}
+
+/* 사진에서 불러오기: 읽은 글자 확인 */
+.photo-review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(720px, 100%);
+  max-height: 100%;
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  background: #fff;
+  color: var(--gray);
+  text-align: left;
+}
+
+.photo-review h2,
+.photo-review p {
+  margin: 0;
+}
+
+.photo-review h2 {
+  font: var(--text-lg);
+}
+
+.photo-review p {
+  font: var(--text-sm);
+}
+
+.photo-review textarea {
+  height: 360px;
+  min-height: 120px;
+  padding: var(--space-2);
+  border: 1px solid var(--btn-border);
+  border-radius: var(--radius);
+  font: var(--text-sm);
+  color: #111;
+  resize: none;
+}
+
+.photo-review__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
