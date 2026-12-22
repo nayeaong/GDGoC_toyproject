@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent, type CSSProperties, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, fontUrl, formatKST, type Background, type DocumentDetail, type DocumentSettings, type Font } from '../api'
 import { AppBar, BackButton } from '../components/AppBar'
@@ -232,6 +232,7 @@ export default function Editor() {
   const insert = (snippet: string) => {
     const el = textRef.current
     if (!el || !doc) return
+    setPreview(false) // 미리보기 중이면 쓰기로 돌아가서 넣기
     const caret = snippet.indexOf('|')
     const text = snippet.replace('|', '')
     const { selectionStart: s, selectionEnd: e } = el
@@ -246,7 +247,7 @@ export default function Editor() {
   // ---------- 사진에서 불러오기: 커서 자리에 넣기 ----------
   const photo = usePhotoImport((text) => {
     if (!doc) return
-    const s = textRef.current?.selectionStart ?? doc.content.length // 미리보기 중이면 맨 뒤에
+    const s = textRef.current?.selectionStart ?? doc.content.length // 마지막 커서 자리 (미리보기 중에도 남아 있음)
     const e = textRef.current?.selectionEnd ?? s
     patch({ content: doc.content.slice(0, s) + text + doc.content.slice(e) })
   }, '본문에 넣기')
@@ -262,6 +263,7 @@ export default function Editor() {
     const el = textRef.current
     if (!el || !doc) return
     const r = applyColor(doc.content, el.selectionStart, el.selectionEnd, color)
+    setPreview(false)
     patch({ content: r.text })
     setCaretColor(color)
     requestAnimationFrame(() => {
@@ -271,6 +273,20 @@ export default function Editor() {
   }
 
   const onUnit = useCallback((u: number) => setUnit(u), [])
+
+  // 빈 곳을 누르면 미리보기(수식이 손글씨로), 미리보기를 누르면 다시 쓰기
+  const onBodyPointerDown = (e: ReactPointerEvent) => {
+    if (e.button !== 0) return
+    if (!preview) {
+      if (e.target !== textRef.current) {
+        setMoreOpen(false)
+        setPreview(true)
+      }
+      return
+    }
+    setPreview(false)
+    requestAnimationFrame(() => textRef.current?.focus()) // 커서는 마지막 자리 그대로
+  }
 
   useEffect(() => {
     if (!moreOpen) return
@@ -363,15 +379,17 @@ export default function Editor() {
       <div ref={probeRef} className="editor__probe" style={fontStyle} aria-hidden="true">
         <span />
       </div>
-      {exporting || preview ? (
+      {(exporting || preview) && (
         <Suspense fallback={null}>
           <DocView content={doc.content} style={viewStyle} base={base ?? u(L) * 0.75} line={u(L)} />
         </Suspense>
-      ) : (
+      )}
+      {/* 미리보기 중에도 숨겨만 둠: 커서 자리가 남아서 기호·색·사진을 그 자리에 넣음 */}
+      {!exporting && (
       <textarea
         ref={textRef}
         className="editor__text"
-        style={textStyle}
+        style={preview ? { ...textStyle, display: 'none' } : textStyle}
         value={doc.content}
         onChange={(e) => patch({ content: e.target.value })}
         onSelect={syncCaretColor}
@@ -388,7 +406,7 @@ export default function Editor() {
   }
 
   const symBtn = (b: Sym) => (
-    <button key={b.label} className="sym-btn" disabled={preview} onClick={() => insert(b.insert)} title={b.title}>
+    <button key={b.label} className="sym-btn" onClick={() => insert(b.insert)} title={b.title}>
       {b.label}
     </button>
   )
@@ -450,7 +468,6 @@ export default function Editor() {
         <div className="editor__more" ref={moreRef}>
           <button
             className="square-tool"
-            disabled={preview}
             aria-pressed={moreOpen}
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen((v) => !v)}
@@ -483,7 +500,6 @@ export default function Editor() {
             <button
               key={c.value}
               className="color-dot"
-              disabled={preview}
               aria-pressed={caretColor === c.value}
               aria-label={c.label}
               title={`${c.label} (글자를 고르고 누르세요)`}
@@ -509,7 +525,7 @@ export default function Editor() {
       <FontJobBanner />
 
       <div className="editor__workspace">
-        <main className="editor__body">
+        <main className={`editor__body${preview ? ' editor__body--preview' : ''}`} onPointerDown={onBodyPointerDown}>
           <div className="editor__paper">{paper}</div>
         </main>
 
