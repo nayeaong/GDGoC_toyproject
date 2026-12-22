@@ -1,0 +1,9 @@
+# 출력 글자 규격: 한글 코드와 기호 코드가 공유한다 (코드는 이 파일만 읽는다)
+canvas: 128            # U+XXXX.png 한 변(px). 128x128 캔버스 = 폰트 1em
+background: 255        # 흰 배경
+ink: 0                 # 검은 글씨
+em: 1000               # 폰트 em 단위
+baseline_y: 112        # 캔버스에서 바닥선(y=0)에 해당하는 행. DM-Font 한글 결과의 잉크 아래끝 중앙값(report.json의 bottom_median)에 맞춤
+ascender: 875          # = baseline_y/canvas*em  (캔버스 위끝)
+descender: -125        # = (baseline_y-canvas)/canvas*em  (캔버스 아래끝)
+digit_height: 70       # 기호 쪽이 쓰는 숫자 높이(px). 한글 글자 높이(~100px)보다 작게
