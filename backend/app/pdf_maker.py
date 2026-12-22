@@ -91,6 +91,10 @@ def make_pdf(content: str, settings: dict, font: bytes, header: dict | None = No
   .dmath .katex-display {{ margin: 0; }}
   .probe {{ display: inline-block; width: 0; height: 0; }}
   .katex {{ font-family: 'MyHand', KaTeX_Main, serif !important; }}
+  /* π · θ · ∫ 는 KaTeX가 안쪽에서 글꼴을 따로 정함 -> 여기도 손글씨 먼저 (프론트 pages.css랑 같게) */
+  .katex .mathnormal {{ font-family: 'MyHand', KaTeX_Math; }}
+  .katex .op-symbol.small-op {{ font-family: 'MyHand', KaTeX_Size1; }}
+  .katex .op-symbol.large-op {{ font-family: 'MyHand', KaTeX_Size2; }}
 </style></head><body>
 <img class="bg" src="data:image/svg+xml;base64,{base64.b64encode(bg).decode()}">
 <div class="doc">{header_html(header, background)}{body_html(content)}</div>
