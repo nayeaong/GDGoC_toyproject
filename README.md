@@ -6,7 +6,7 @@
 
 - 서비스 : https://seuksak-blond.vercel.app
 - 서버 : https://gdgoc-handwriting.onrender.com
-- 시연 영상 : (링크 추가 예정)
+- 시연 영상 : https://www.youtube.com/watch?v=gMTRleQdePM
 
 ## 주요 기능
 
@@ -70,6 +70,7 @@ GDGoC_toyproject/
 - [Frontend](frontend/README.md)
 - [Backend](backend/README.md)
 - [AI](ai/README.md)
+- [Design](design/README.md)
 
 ## 팀원
 
