@@ -1,0 +1,80 @@
+/* 디자인 토큰 — Figma "asset" 섹션 기준 */
+:root {
+  --yellow: #ffbd43;
+  --beige: #fffcf7;
+  --gray: #555555;
+
+  /* 12/11 업데이트 컬러 */
+  --bg: #f5f4f0; /* 에디터·손글씨 등록 바탕 */
+  --line: #9a9a9a; /* 상단 바·카드 테두리 */
+  --page-border: #aeaeae; /* 미리보기 양식 테두리 */
+  --btn-border: #d8d8d8;
+  --paper-shadow: 0 0 20px 5px rgba(0, 0, 0, 0.1);
+  --btn-light: #e1e1e1;
+  --placeholder: #d9d9d9;
+  --paper-border: #eeeeee;
+  --paper-line: #f4f4f4;
+
+  /* 12/16 asset: 버튼 상태 (default → hover → active), 검정 대신 GRAY */
+  --gray2: #9a9a9a; /* 테두리용 */
+  --beige2: #f5f4f0; /* 바탕용 */
+  --yellow-hover: #e8a11c;
+  --yellow-active: #c18109;
+  --outline-hover: #fff6e4;
+  --outline-active: #ffe6b9;
+  --orange: #ffa600;
+  --gray-hover: #d3d3d3;
+
+  /* 간격: 8의 배수 */
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-4: 32px;
+  --radius: 8px;
+
+  /* 타이포 — Pretendard */
+  --text-xl: 600 30px/1.2 'Pretendard Variable', Pretendard, sans-serif;
+  --text-lg: 600 24px/1.2 'Pretendard Variable', Pretendard, sans-serif;
+  --text-md: 500 20px/1.2 'Pretendard Variable', Pretendard, sans-serif;
+  --text-sm: 400 16px/1.4 'Pretendard Variable', Pretendard, sans-serif;
+
+  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont,
+    system-ui, sans-serif;
+  color: var(--gray); /* asset: BLACK #000 은 쓰지 않고 GRAY 로 */
+  background: #fff;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+  padding: 0;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+input,
+textarea {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--yellow);
+  outline-offset: 2px;
+}
