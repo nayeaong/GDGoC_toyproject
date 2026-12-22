@@ -346,7 +346,7 @@ export default function Editor() {
     top: 0,
     height: u(842 - BOTTOM),
     paddingTop: Math.max(0, top),
-    '--hand': fontFamily ? `'${fontFamily}'` : 'KaTeX_Main',
+    '--hand': fontFamily ? `'${fontFamily}'` : `'none'`,
   } as CSSProperties
   const textStyle = {
     ...fontStyle,
