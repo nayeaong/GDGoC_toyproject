@@ -1,0 +1,25 @@
+# 한글 생성 옵션 (숫자·옵션은 여기에만)
+# 모델 경로(dmfont_dir, ckpt)는 configs/paths.yaml 에 있다
+dmfont_cfg: cfgs/kor.yaml               # dmfont_dir 기준
+device: auto                            # auto | cpu | cuda
+batch_size: 32
+canvas: 128                             # DM-Font 입력/출력 크기
+dm_side: 100                            # 참조 글자 잉크 상자 긴 변 (128 캔버스 안)
+debug_save: false
+preprocess:
+  bg_kernel: 41          # 배경 추정 커널(px)
+  max_thresh: 200        # 이진화 임계 상한
+  noise_min_area: 12     # 이보다 작은 잉크 덩어리는 잡티로 제거(px)
+  min_ink_px: 30         # 잉크가 이보다 적으면 빈 칸으로 간주
+use_ref_as_glyph: true   # 참조로 쓴 글자는 생성 대신 사용자가 쓴 정규화 이미지를 그대로 사용
+ttf:
+  trace_scale: 4         # 벡터화 전 확대 배율
+  turdsize: 8
+  alphamax: 1.0
+  opttolerance: 0.5
+  cu2qu_err: 1.0         # 곡선 변환 허용 오차(em 단위)
+  space_advance: 350
+  hangul_advance: 1000
+  min_advance: 200       # 기호 글리프 최소 폭 (. , 같은 좁은 글자)
+  side_bearing: 60       # 기호 글리프 좌우 여백(잉크 양쪽)
+  workers: 6
