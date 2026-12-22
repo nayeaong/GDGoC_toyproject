@@ -6,7 +6,6 @@ import { FontJobBanner, isRunning, useFontJob } from '../fontJob'
 import { StarIcon, TrashIcon } from '../components/icons'
 import { Paper } from '../components/Paper'
 import { usePhotoImport } from '../components/PhotoImport'
-import { useFavorites } from '../favorites'
 import iconPlus from '../assets/icon-plus.svg'
 import iconSearch from '../assets/icon-search.svg'
 import iconSetting from '../assets/icon-setting.svg'
@@ -32,7 +31,6 @@ export default function Library() {
   const [nameDraft, setNameDraft] = useState('')
   const [hasFont, setHasFont] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const favorites = useFavorites()
   const [creating, setCreating] = useState(false)
   const [slow, setSlow] = useState(false)
   const [menu, setMenu] = useState<Menu>(null)
@@ -127,7 +125,6 @@ export default function Library() {
     try {
       await api.deleteDocument(doc.documentId)
       setDocs((prev) => prev?.filter((d) => d.documentId !== doc.documentId) ?? null)
-      favorites.set(doc.documentId, false)
     } catch (e) {
       setError(e instanceof Error ? e.message : '삭제하지 못했어요')
     }
@@ -191,6 +188,20 @@ export default function Library() {
     }
   }
 
+  // 즐겨찾기: 먼저 화면에 반영하고, 실패하면 되돌림
+  const toggleFavorite = async (doc: DocumentSummary) => {
+    const favorite = !doc.favorite
+    const set = (value: boolean) =>
+      setDocs((prev) => prev?.map((d) => (d.documentId === doc.documentId ? { ...d, favorite: value } : d)) ?? null)
+    set(favorite)
+    try {
+      await api.setFavorite(doc.documentId, favorite)
+    } catch (e) {
+      set(!favorite)
+      fail(e, '즐겨찾기를 바꾸지 못했어요')
+    }
+  }
+
   const nameInput = (
     <input
       className="library__name-input"
@@ -217,7 +228,7 @@ export default function Library() {
   const shown =
     docs?.filter(
       (d) =>
-        (current === null || (current === 'favorite' ? favorites.has(d.documentId) : d.folderId === current)) &&
+        (current === null || (current === 'favorite' ? d.favorite : d.folderId === current)) &&
         d.title.toLowerCase().includes(q),
     ) ?? null
   // 문서도 폴더도 없을 때만 Figma library_empty (왼쪽 패널 없음)
@@ -404,12 +415,12 @@ export default function Library() {
                 </button>
                 <button
                   className="doc-card__tool doc-card__star"
-                  onClick={() => favorites.set(doc.documentId, !favorites.has(doc.documentId))}
+                  onClick={() => toggleFavorite(doc)}
                   aria-label={`${doc.title} 즐겨찾기`}
-                  aria-pressed={favorites.has(doc.documentId)}
+                  aria-pressed={doc.favorite}
                   title="즐겨찾기"
                 >
-                  <StarIcon filled={favorites.has(doc.documentId)} />
+                  <StarIcon filled={doc.favorite} />
                 </button>
                 <div className="doc-card__tools">
                   <div className="library__menu-anchor" ref={popup?.kind === 'move' && popup.id === doc.documentId ? popupRef : undefined}>

@@ -77,6 +77,8 @@ export interface DocumentSummary {
   title: string
   /** 들어 있는 폴더. null = 폴더 없음 */
   folderId: number | null
+  /** 즐겨찾기 */
+  favorite: boolean
   updatedAt: string
 }
 
@@ -144,6 +146,8 @@ export interface Api {
   deleteDocument(id: number): Promise<void>
   /** 9-1. 문서를 폴더에 넣기 · 빼기(null) */
   moveDocument(id: number, folderId: number | null): Promise<{ documentId: number; folderId: number | null }>
+  /** 9-2. 즐겨찾기 켜기 · 끄기 (수정 시각은 안 바뀜) */
+  setFavorite(id: number, favorite: boolean): Promise<{ documentId: number; favorite: boolean }>
   /** 12~15. 폴더 목록(만든 순) · 만들기 · 이름 바꾸기 · 삭제(안의 문서는 남고 폴더 없음으로) */
   listFolders(): Promise<Folder[]>
   createFolder(name: string): Promise<{ folderId: number }>

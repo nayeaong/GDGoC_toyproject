@@ -5,7 +5,7 @@ const KEY = 'spuksak-mock'
 
 interface MockDb {
   nextId: number
-  documents: (DocumentDetail & { folderId?: number | null })[]
+  documents: (DocumentDetail & { folderId?: number | null; favorite?: boolean })[]
   folders?: Folder[]
   /** 다시 쓰기로 만든 작업 → 원래 작업 */
   retryOf?: Record<number, number>
@@ -123,7 +123,13 @@ export const mockApi: Api = {
     await delay()
     return [...db.documents]
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      .map(({ documentId, title, folderId, updatedAt }) => ({ documentId, title, folderId: folderId ?? null, updatedAt }))
+      .map(({ documentId, title, folderId, favorite, updatedAt }) => ({
+        documentId,
+        title,
+        folderId: folderId ?? null,
+        favorite: favorite ?? false,
+        updatedAt,
+      }))
   },
 
   async getDocument(id) {
@@ -160,6 +166,13 @@ export const mockApi: Api = {
     findDoc(id).folderId = folderId
     save()
     return { documentId: id, folderId }
+  },
+
+  async setFavorite(id, favorite) {
+    await delay()
+    findDoc(id).favorite = favorite // 수정 시각은 그대로
+    save()
+    return { documentId: id, favorite }
   },
 
   async listFolders() {

@@ -70,6 +70,8 @@ export const httpApi: Api = {
   deleteDocument: (id) => request(`/documents/${id}`, { method: 'DELETE' }),
   moveDocument: (id, folderId) => request(`/documents/${id}/folder`, { method: 'PUT', body: json({ folderId }) }),
 
+  setFavorite: (id, favorite) => request(`/documents/${id}/favorite`, { method: 'PUT', body: json({ favorite }) }),
+
   listFolders: () => request('/folders'),
   createFolder: (name) => request('/folders', { method: 'POST', body: json({ name }) }),
   renameFolder: (id, name) => request(`/folders/${id}`, { method: 'PUT', body: json({ name }) }),
