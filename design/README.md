@@ -11,9 +11,12 @@
 
 ### 1. Logotype
 - **Korean**
-이미지
+
+![슥삭 한글 로고](logotype_korean.svg)
+
 - **English**
-이미지
+
+![SeukSak 영문 로고](logotype_english.svg)
 
 ---
 
