@@ -1,4 +1,9 @@
-# 슥삭 디자인
+# 슥삭 Figma
+- https://www.figma.com/design/OLsMUvtOCjzCP4HtxlnQ6K/%EC%8A%A5%EC%82%AD-Seuksak?node-id=0-1&t=6BnTYvvaUpbgL9GG-1
+
+---
+
+# 슥삭 디자인 가이드
 
 슥삭(SeukSak)의 일관된 사용자 경험과 빠른 UI 구현을 위한 디자인 가이드
 
