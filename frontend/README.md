@@ -58,7 +58,7 @@ npm run dev                  # http://localhost:5173
 
 ## 배포
 
-Vercel에 올림. GitHub과 연결하지 않아서 push해도 자동으로 바뀌지 않음 → 수정하면 직접 다시 배포
+Vercel에 올림. GitHub과 연결 X → 수정하면 직접 다시 배포
 
 ```bash
 cd frontend
@@ -92,11 +92,6 @@ frontend/
 ├─ docs/API.md           12/10 API 명세 (최신은 백엔드 README)
 └─ vercel.json           배포 설정
 ```
-
-## 백엔드와 맞춰야 하는 것
-
-- 미리보기는 `backend/app/pdf_maker.py`와 같은 규칙(여백, 줄 높이, KaTeX 버전)으로 그림 → 바뀌면 `src/pages/Editor.tsx`, `src/components/DocView.tsx`도 같이 수정
-- 양식 칸 위치는 `backend/app/template_spec.json`과 같아야 함 → 양식이 바뀌면 `src/templateCells.ts`, `src/assets/template.*`도 같이 수정
 
 ## 작업 기록
 
