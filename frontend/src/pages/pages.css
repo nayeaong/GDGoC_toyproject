@@ -972,6 +972,9 @@
 .doc-view .katex {
   font-family: var(--hand), KaTeX_Main, serif;
 }
+.doc-view .katex .mathnormal { font-family: var(--hand), KaTeX_Math; }
+.doc-view .katex .op-symbol.small-op { font-family: var(--hand), KaTeX_Size1; }
+.doc-view .katex .op-symbol.large-op { font-family: var(--hand), KaTeX_Size2; }
 
 .doc-view__probe {
   display: inline-block;
